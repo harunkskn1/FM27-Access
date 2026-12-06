@@ -199,7 +199,6 @@ internal static class MessageViewSurface
             int request = 0;
             int firstFrame = 0;
             long start = 0;
-            int? previousId = null;
             string lastPaneState = "no foreground inbox";
             MessageSearchReturn.Origin searchOrigin = null;
             var actErr = ServerHandles.Run(id, h =>
@@ -210,8 +209,9 @@ internal static class MessageViewSurface
                 var row = (h as ServerHandles.StopHandle)?.El as Adapters.MessageButtonAdapter;
                 if (row == null) return "Not a message row.";
                 if (!row.CanActivate) return "This message preview is read-only.";
+                var messageId = row.MessageId;
                 var subject = row.GetSubject();
-                expected = MessageVerificationKey.Create(row.MessageId,
+                expected = MessageVerificationKey.Create(messageId,
                     subject != null ? TextFilters.CleanForDisplay(subject).Trim() : "");
                 if (string.IsNullOrEmpty(expected))
                     return "The message could not be identified. Refresh the inbox before opening it.";
@@ -220,8 +220,7 @@ internal static class MessageViewSurface
                 // extra frame to retire that command before activation.
                 var top = TopPanel();
                 initialTop = top != null ? PanelIdentity(top) : "";
-                if (top?.name == PanelName) previousId = ReadPane(top)?.Id;
-                searchOrigin = MessageSearchReturn.Capture(top?.TryCast<SI.Bindable.Panel>(), row.MessageId);
+                searchOrigin = MessageSearchReturn.Capture(top?.TryCast<SI.Bindable.Panel>(), messageId);
                 _searchOrigin = null;
                 request = ++_openRequest;
                 firstFrame = UnityEngine.Time.frameCount;
@@ -263,8 +262,7 @@ internal static class MessageViewSurface
                         }
                         lastPaneState = pane == null ? "no unique active title" :
                             pane.Id == null ? "title has no message reference" :
-                            pane.Id == MessageVerificationKey.Id(expected) ? "requested reference, title unconfirmed" :
-                            pane.Id == previousId ? "previous message still bound" : "different message bound";
+                            pane.Id == MessageVerificationKey.Id(expected) ? "requested reference, title unconfirmed" : "different message bound";
                     }
                     // No Messages panel on screen: either the dashboard click's navigation to it
                     // is still in flight (wait) or the click went somewhere else entirely (a
@@ -289,7 +287,7 @@ internal static class MessageViewSurface
                     Degrade.Note("message view: the foreground pane did not confirm the requested message within the native binding budget: " + lastPaneState);
                     return "Message did not open.";
                 }
-                System.Threading.Thread.Sleep(OpenStepMs);
+                System.Threading.Thread.Sleep(MessageOpenTiming.PollIntervalMs(Environment.TickCount64 - start));
             }
         }
         catch (Exception ex)

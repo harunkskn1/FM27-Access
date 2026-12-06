@@ -865,7 +865,7 @@ FM.core = {
 
   act: function (id) {
     var history = document.getElementById(id);
-    if (history && history.hasAttribute('data-fm-message-view-id')) { FM.msgview.beginClose(); }
+    var messageClose = history && history.hasAttribute('data-fm-message-view-id') ? FM.msgview.beginClose() : null;
     if (FM.conversation) { FM.conversation.begin(history); }
     if (document.querySelector('table[data-takers]')) { return FM.takers.panelAct(id); }
     var send = function () {
@@ -880,12 +880,15 @@ FM.core = {
       }
       return FM.core.command('/activate?id=' + encodeURIComponent(id) + '&screen=' + encodeURIComponent(FMTOKEN), function (t) {
         if (checkbox) { FM.core.answerToggle(id, guard); }
-        if (FM.core.actResult(t)) {
+        var failed = FM.core.actResult(t);
+        if (failed) {
           if (history && history.hasAttribute('data-fm-message-view-id')) { FM.msgview.searchReturn = null; }
           if (FM.conversation) { FM.conversation.waiting = null; }
           if (FM.core.actionFocus && FM.core.actionFocus.id === id) { FM.core.actionFocus.rowMove = null; FM.core.actionFocus.rowRemoval = null; }
         }
-        FM.core.refresh(); return t;
+        if (messageClose && !failed) { FM.msgview.refreshAfterDismiss(messageClose); }
+        else { FM.core.refresh(); }
+        return t;
       }, function () { if (checkbox) { FM.core.answerToggle(id, guard); } });
     };
     return history && history.hasAttribute('data-fm-history')
@@ -2442,6 +2445,7 @@ FM.messages = {
 FM.msgview = {
   opening: 0, // dispatched opens retain their native handles until the replies finish
   pendingOpen: null, // undispatched intent while an actual body is being replaced
+  closeRead: null, // action reply and same-inbox SSE close share one body read
   viewObserved: false,
   wantBody: false,   // focus the message body on the next refresh (set on a successful open)
   refreshAfterClose: false, // resolve the destination filter after this message closes
@@ -2482,11 +2486,20 @@ FM.msgview = {
   returnScreen: function (token) { return FM.core.screenIdentity(stripMsgView(token)); },
 
   beginClose: function () {
+    var close = FM.msgview.closeRead = { base: stripMsgView(FMTOKEN), requested: false };
     var origin = FM.msgview.searchReturn;
-    if (!origin) { return; }
-    if (FM.core.historyKey(0, stripMsgView(FMTOKEN)) === origin.key) { FM.msgview.searchReturn = null; return; }
+    if (!origin) { return close; }
+    if (FM.core.historyKey(0, close.base) === origin.key) { FM.msgview.searchReturn = null; return close; }
     origin.closing = true;
     origin.until = Date.now() + 25000;
+    return close;
+  },
+  refreshAfterDismiss: function (close, screen) {
+    if (close && close === FM.msgview.closeRead && (screen === undefined || close.base === screen)) {
+      if (close.requested) { return; }
+      close.requested = true;
+    }
+    FM.core.refresh();
   },
   restoreSearchDisclosure: function () {
     var field = document.querySelector('[data-fm-message-query]');
@@ -2550,6 +2563,7 @@ FM.msgview = {
   },
 
   openNow: function (id) {
+    FM.msgview.closeRead = null;
     // After simulation, the first email can be opened while Portal Overview is still transitioning
     // into Messages; its filter DOM is not yet a reliable description of the destination. Defer
     // deciding whether this is an Unread flow until close, when the destination inbox has settled.
@@ -2627,10 +2641,10 @@ FM.msgview = {
   close: function () {
     // Match the explicit Close button's authoritative post-action refresh.
     // A close can race an already-running body request and its screen event.
-    FM.msgview.beginClose();
+    var close = FM.msgview.beginClose();
     FM.core.command('/message/close', function (t) {
-      if (t) { FM.msgview.searchReturn = null; FM.core.actResult(t); }
-      FM.core.refresh();
+      if (t) { FM.msgview.searchReturn = null; FM.core.actResult(t); FM.core.refresh(); }
+      else { FM.msgview.refreshAfterDismiss(close); }
     });
   },
 
@@ -5028,7 +5042,7 @@ FMES.addEventListener('screen', function (e) {
       FMTOKEN = e.data;
       var mpos = FM.core.pos[FM.core.screenIdentity(FMTOKEN)];
       if (mpos) { var mel = document.getElementById(mpos); if (mel) { mel.focus(); } }
-      FM.core.refresh();
+      FM.msgview.refreshAfterDismiss(FM.msgview.closeRead, stripMsgView(e.data));
       return;
     }
   }

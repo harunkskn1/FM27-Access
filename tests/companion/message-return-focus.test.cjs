@@ -29,6 +29,36 @@ test('late lost focus revalidates the native record instead of a recycled DOM id
 test('a subsequent explicit cursor choice prevents late focus stealing',()=>{const s=create({same:true});s.open();s.land([['first','11'],['returned','22']]);const [chosen]=s.setRows([['chosen','33'],['new-origin','22']]);s.view.returnFocus=null;chosen.focus();s.view.restoreUnreadFocus();assert.equal(s.focus(),'chosen');});
 test('a different native inbox identity invalidates the remembered return',()=>{const s=create({same:true});s.open();s.land([['first','11'],['returned','22']]);s.context.FMTOKEN='Other-native-owner';s.document.activeElement=s.document.body;s.view.restoreUnreadFocus();assert.equal(s.focus(),'body');assert.equal(s.view.returnFocus,null);});
 test('a confirmed native close releases the preceding HTML stash',()=>{const s=create();s.open();assert.ok(s.context.FM.core.msgStash);s.land([['first','11'],['returned','22']]);assert.equal(s.context.FM.core.msgStash,null);});
+test('same-inbox close reply and SSE event share one body read in either order',()=>{
+ for(const eventFirst of [false,true]){
+  const s=create({same:true});let reply,reads=0;
+  s.context.FMTOKEN='Messages\x1fmsgview:open';
+  const core=s.context.FM.core;
+  core.msgStash={base:'Messages',html:'list'};
+  core.pos={};
+  core.speechNotice=()=>{};
+  s.context.FM.core.command=(url,callback)=>{assert.equal(url,'/message/close');reply=callback;};
+  core.refresh=()=>reads++;
+  s.view.close();
+  const from=source.indexOf("FMES.addEventListener('screen', function");
+  const to=source.indexOf('\n});',from)+4;
+  assert.ok(from>=0&&to>from);
+  s.context.FMES={addEventListener:(name,handler)=>handler({data:'Messages'})};
+  const screenEvent=()=>vm.runInNewContext(source.slice(from,to),s.context);
+  if(eventFirst){screenEvent();reply('');}
+  else{reply('');screenEvent();}
+  assert.equal(reads,1);
+ }
+});
+test('a close refusal or different destination still requests an authoritative body',()=>{
+ const s=create({same:true});let reply,reads=0;
+ s.context.FMTOKEN='Messages\x1fmsgview:open';
+ s.context.FM.core.command=(url,callback)=>{reply=callback;};
+ s.context.FM.core.refresh=()=>reads++;
+ s.view.close();reply('Native close refused');
+ s.view.refreshAfterDismiss(s.view.closeRead,'Different inbox');
+ assert.equal(reads,2);
+});
 test('an intermediate inbox before the view opens keeps the original stash',()=>{const s=create();s.open();s.view.viewObserved=false;s.context.FMTOKEN='Messages';s.view.refreshUnread();assert.ok(s.context.FM.core.msgStash);assert.equal(s.view.refreshAfterClose,true);});
 
 test('successive open and close cycles dispatch once per message and restore the correct focus',async()=>{
