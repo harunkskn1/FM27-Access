@@ -43,6 +43,7 @@
     <Compile Include="..\FM27Access.Plugin\Server\DateCalendarNavigation.cs" Link="Server\DateCalendarNavigation.cs" />
     <Compile Include="..\FM27Access.Plugin\Server\SettingsFileWriter.cs" Link="Server\SettingsFileWriter.cs" />
     <Compile Include="..\FM27Access.Plugin\Server\MessageVerificationKey.cs" Link="Server\MessageVerificationKey.cs" />
+    <Compile Include="..\FM27Access.Plugin\Server\MessageOpenTiming.cs" Link="Server\MessageOpenTiming.cs" />
     <Compile Include="..\FM27Access.Plugin\Server\MatchEventWindow.cs" Link="Server\MatchEventWindow.cs" />
     <Compile Include="..\FM27Access.Plugin\Server\HarvestSlicer.cs" Link="Server\HarvestSlicer.cs" />
     <Compile Include="..\FM27Access.Plugin\Server\RuntimeSurface.cs" Link="Server\RuntimeSurface.cs" />

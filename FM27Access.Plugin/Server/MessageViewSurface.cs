@@ -54,7 +54,6 @@ internal static class MessageViewSurface
         return false;
     }
 
-    private const int OpenBudgetMs = 2500;   // pane content routinely lands within a few hundred ms
     private const int OpenStepMs = 100;
     // The grace given to a pane that is already standing and merely rebinding, before the restore
     // stops waiting for it and re-selects the row instead. Everything else about a restore's timing is
@@ -71,6 +70,7 @@ internal static class MessageViewSurface
     private static bool _open;
     private static string _panelIdentity;
     private static MessageSearchReturn.Origin _searchOrigin;
+    private static int _openRequest;
 
     internal static bool IsOpen() => _open;
 
@@ -128,6 +128,7 @@ internal static class MessageViewSurface
     /// </summary>
     internal static void Close()
     {
+        _openRequest++;
         var search = _open && !IsStale(out _) ? _searchOrigin : null;
         var messageId = search != null ? CurrentMessageId : null;
         _searchOrigin = null;
@@ -151,7 +152,11 @@ internal static class MessageViewSurface
     internal static void CloseIfOpen(bool discardPending = true)
     {
         _open = false;
-        if (discardPending) ReplacedMessageHistory.CancelPending();
+        if (discardPending)
+        {
+            _openRequest++;
+            ReplacedMessageHistory.CancelPending();
+        }
         // A linked profile can return through native history to this exact
         // message. Retain search provenance until a new explicit message or
         // dismissal; Return revalidates its actual source visit/query/NewsItem.
@@ -191,6 +196,9 @@ internal static class MessageViewSurface
         {
             string initialTop = null;
             string expected = null;
+            int request = 0;
+            int firstFrame = 0;
+            long start = 0;
             MessageSearchReturn.Origin searchOrigin = null;
             var actErr = ServerHandles.Run(id, h =>
             {
@@ -203,6 +211,8 @@ internal static class MessageViewSurface
                 var subject = row.GetSubject();
                 expected = MessageVerificationKey.Create(row.MessageId,
                     subject != null ? TextFilters.CleanForDisplay(subject).Trim() : "");
+                if (string.IsNullOrEmpty(expected))
+                    return "The message could not be identified. Refresh the inbox before opening it.";
                 // Capture the origin and activate the validated native row in
                 // one Unity dispatch. A separate origin read gave a filter one
                 // extra frame to retire that command before activation.
@@ -210,6 +220,9 @@ internal static class MessageViewSurface
                 initialTop = top != null ? PanelIdentity(top) : "";
                 searchOrigin = MessageSearchReturn.Capture(top?.TryCast<SI.Bindable.Panel>(), row.MessageId);
                 _searchOrigin = null;
+                request = ++_openRequest;
+                firstFrame = UnityEngine.Time.frameCount;
+                start = Environment.TickCount64;
 #if FM27_DEVELOPER_TOOLS
                 Log.Debug($"[MessageTiming] captured={openTiming.ElapsedMilliseconds}ms");
 #endif
@@ -224,12 +237,6 @@ internal static class MessageViewSurface
             dispatchTiming = openTiming.ElapsedMilliseconds;
 #endif
 
-            if (string.IsNullOrEmpty(expected))
-            {
-                return "The message could not be identified. Refresh the inbox before opening it.";
-            }
-
-            long start = Environment.TickCount64;
             while (true)
             {
 #if FM27_DEVELOPER_TOOLS
@@ -237,36 +244,41 @@ internal static class MessageViewSurface
 #endif
                 var state = MainThreadDispatcher.Invoke(() =>
                 {
-                    var panel = FindMessagesPanel();
-                    if (panel != null)
+                    if (request != _openRequest) return "superseded";
+                    var panels = InteractivePanels.Current();
+                    var top = panels.Count > 0 ? panels[panels.Count - 1].Panel : null;
+                    if (top?.name == PanelName)
                     {
-                        var current = ReadPaneSubject(panel);
-                        if (MessageVerificationKey.Matches(expected, ReadPaneId(panel), current)) return "match";
-                        return "wait";
+                        // Confirm and open the same foreground pane on the same
+                        // Unity frame. A later dispatch can see a different pane.
+                        if (MessageVerificationKey.Matches(expected, ReadPaneId(top), ReadPaneSubject(top)))
+                        {
+                            OpenOnPanel(top);
+                            _searchOrigin = searchOrigin;
+                            return "opened";
+                        }
                     }
                     // No Messages panel on screen: either the dashboard click's navigation to it
                     // is still in flight (wait) or the click went somewhere else entirely (a
                     // press-conference row) — then the screen change speaks for itself.
-                    var top = TopPanel();
-                    if (top != null && top.name != PanelName && PanelIdentity(top) != initialTop)
+                    else if (top != null && PanelIdentity(top) != initialTop
+                        && !panels.Exists(view => view.Panel?.name == PanelName))
                         return "navigated";
-                    return "wait";
+                    return MessageOpenTiming.HasExpired(Environment.TickCount64 - start,
+                        unchecked(UnityEngine.Time.frameCount - firstFrame)) ? "expired" : "wait";
                 });
-                if (state == "navigated")
+                if (state is "superseded" or "navigated")
                     return "";
-                if (state == "match")
-                    return MainThreadDispatcher.Invoke(() =>
-                    {
-                        if (!OpenNow()) return "Message did not open.";
-                        _searchOrigin = searchOrigin;
-#if FM27_DEVELOPER_TOOLS
-                        Log.Debug($"[MessageTiming] dispatch={dispatchTiming}ms total={openTiming.ElapsedMilliseconds}ms polls={openPolls}");
-#endif
-                        return "";
-                    });
-                if (Environment.TickCount64 - start >= OpenBudgetMs)
+                if (state == "opened")
                 {
-                    Degrade.Note($"message view: pane never showed \"{expected}\" within budget");
+#if FM27_DEVELOPER_TOOLS
+                    Log.Debug($"[MessageTiming] dispatch={dispatchTiming}ms total={openTiming.ElapsedMilliseconds}ms polls={openPolls}");
+#endif
+                    return "";
+                }
+                if (state == "expired")
+                {
+                    Degrade.Note("message view: the foreground pane did not confirm the requested message within the native binding budget");
                     return "Message did not open.";
                 }
                 System.Threading.Thread.Sleep(OpenStepMs);
@@ -413,6 +425,12 @@ internal static class MessageViewSurface
     {
         var top = TopPanel();
         if (top == null || top.name != PanelName) return false;
+        OpenOnPanel(top, restoring);
+        return true;
+    }
+
+    private static void OpenOnPanel(VisualElement top, bool restoring = false)
+    {
         _panelIdentity = PanelIdentity(top);
         _open = true;
 
@@ -421,7 +439,6 @@ internal static class MessageViewSurface
         if (live != null && !ReplacedMessageHistory.NoteOpened(key, restoring))
             MessageViewHistory.Current.NoteOpened(live.Value.Index, live.Value.Shape,
                 key);
-        return true;
     }
 
     /// <summary>

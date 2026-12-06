@@ -4,6 +4,15 @@ namespace FM27Access.Tests;
 
 public class MessageVerificationKeyTests
 {
+    [Theory]
+    [InlineData(2499, 24, false)]
+    [InlineData(2500, 23, false)]
+    [InlineData(4800, 12, false)]
+    [InlineData(2500, 24, true)]
+    [InlineData(8000, 0, true)]
+    public void OpenWaitAllowsNativeUpdatesDuringSlowFramesButStaysBounded(long elapsed, int frames, bool expired)
+        => Assert.Equal(expired, MessageOpenTiming.HasExpired(elapsed, frames));
+
     [Fact]
     public void IdenticalTitlesRequireTheSameNativeIdentifier()
     {

@@ -5,7 +5,7 @@ need Windows 10 or 11 x64, Football Manager 2027, a screen reader and Microsoft
 Edge WebView2. The package includes .NET and BepInEx.
 
 [Download Installer 1.0.5](https://github.com/harunkskn1/FM27-Access/releases/latest/download/FM27Access-Installer.exe) once to switch to this project's update channel.
-The [release page](https://github.com/harunkskn1/FM27-Access/releases/tag/v0.2.1)
+The [release page](https://github.com/harunkskn1/FM27-Access/releases/tag/v0.2.2)
 also provides the complete ZIP, its manifest and the standalone HTML manual.
 
 For the Steam/Xbox compatibility correction, use installer engine **1.0.4** or

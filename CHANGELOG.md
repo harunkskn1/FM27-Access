@@ -8,6 +8,11 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.2]
+
+- Give the Inbox time to finish binding the selected message after the first
+  Enter or Space press, including during slow game frames.
+
 ## [0.2.1]
 
 - Established the independent update channel. Download Installer 1.0.5 once to

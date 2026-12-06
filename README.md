@@ -6,7 +6,7 @@ reader and keyboard navigation.
 
 This independent continuation uses **Installer 1.0.5** for its own update
 catalog. Download it once to change channels. It can update an existing FM27
-Access 0.2.0 installation to 0.2.1.
+Access installation to the latest release.
 
 **FM27 Access 0.2.0** restored compatibility with the Steam update and
 makes creating a career easier to navigate, with clearer controls, headings and
@@ -16,7 +16,7 @@ larger changes to the game can still require one.
 ## Download
 
 - [Download the universal Windows installer](https://github.com/harunkskn1/FM27-Access/releases/latest/download/FM27Access-Installer.exe) - recommended.
-- [Download the complete 0.2.1 ZIP](https://github.com/harunkskn1/FM27-Access/releases/download/v0.2.1/FM27Access-v0.2.1.zip) - offline installation through **Install ZIP**.
+- [Download the complete 0.2.2 ZIP](https://github.com/harunkskn1/FM27-Access/releases/download/v0.2.2/FM27Access-v0.2.2.zip) - offline installation through **Install ZIP**.
 - [Download the multilingual user guide](https://github.com/harunkskn1/FM27-Access/releases/latest/download/FM27Access-UserGuide.html).
 - [Release notes and all downloads](https://github.com/harunkskn1/FM27-Access/releases).
 
