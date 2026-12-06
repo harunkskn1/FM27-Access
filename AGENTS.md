@@ -11,6 +11,8 @@ All previous user authorizations, publication approvals, deletion permissions, p
 The following instructions take precedence:
 
 - Communicate with the current user in Turkish.
+- Read the workspace DEVELOPMENT_STATUS.md before changing live match accessibility. Preserve 0.2.9 commentary and verify the 0.2.10 player labels in a real FM27 match with NVDA before reporting live qualification.
+- Keep player details on the existing match player control and its own playerinfo binding. Preserve name, match rating and body language. Omit absent goal, assist and card values. Keep commentary and audio independent.
 - The user has limited programming experience and uses NVDA.
 - Provide accessible, keyboard-based, step-by-step instructions.
 - Preserve all established technical architecture and accessibility contracts.

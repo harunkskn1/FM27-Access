@@ -11,9 +11,9 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
     // The detailed label includes condition and body language on both surfaces: speech
     // reads GetAnnouncement, the HTML surface reads GetLabel (via DisplayText), and the
     // live-values channel re-reads GetLabel each tick so condition/morale refresh in place.
-    public override string GetLabel() => base.GetLabel() + DetailSuffix();
+    public override string GetLabel() => base.GetLabel() + (MatchPlayerRow == null ? DetailSuffix() : "");
 
-    public override string GetAnnouncement() => base.GetAnnouncement() + DetailSuffix();
+    public override string GetAnnouncement() => base.GetAnnouncement() + (MatchPlayerRow == null ? DetailSuffix() : "");
 
     // The player card is a custom HTML feature that deliberately shows its whole label
     // (name plus condition/morale detail), so it does not split into primary/secondary.
@@ -28,7 +28,16 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         "fm-tactics-shirt-number", "goalSpacer", "assistSpacer",
     };
 
+    internal static ISet<string> MatchTextExclusions => ExcludedNames;
+
     protected override ISet<string> ExcludedTextNodeNames => ExcludedNames;
+
+    internal static string ReadMatchMorale(VisualElement element, VisualElement row)
+    {
+        var frame = FindByName(element, "Data frame");
+        return frame != null ? GetMoraleLabel(row, frame)
+            : Server.MatchSquadReadout.TryReadRowBodyLanguage(row, out var word) ? word : null;
+    }
 
     // Composes ", {morale}, {condition} condition" from the live sprites. The body-language
     // word stands alone ("Calm", "Overwhelmed by the feedback"): a "body language" suffix
@@ -44,7 +53,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
             return "";
 
         var conditionLabel = GetConditionLabel(dataFrame);
-        var moraleLabel = GetMoraleLabel(dataFrame);
+        var moraleLabel = GetMoraleLabel(Element, dataFrame);
 
         var suffix = "";
         if (moraleLabel != null)
@@ -165,7 +174,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         return null;
     }
 
-    private string GetMoraleLabel(VisualElement dataFrame)
+    private static string GetMoraleLabel(VisualElement element, VisualElement dataFrame)
     {
         var moraleImage = FindMoraleImage(dataFrame);
         if (moraleImage == null)
@@ -175,7 +184,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         // row's BodyLanguage binding (per user): the icon collapses it to positive/neutral/
         // negative, which is what the sprite mapping below yields — kept as the fallback when
         // the binding is unreadable (truthful, just vaguer).
-        if (Server.MatchSquadReadout.TryReadRowBodyLanguage(Element, out var detailed))
+        if (Server.MatchSquadReadout.TryReadRowBodyLanguage(element, out var detailed))
             return detailed;
 
         string spriteName;

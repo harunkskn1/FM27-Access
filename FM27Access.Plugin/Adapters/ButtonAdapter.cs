@@ -42,7 +42,7 @@ internal class ButtonAdapter : PluginAdapterBase
         // button" marker instead (a declarative profile rename, the B11/B14 path, still gives real
         // names where known — it overrides this in DisplayText.Of). Real text labels and acronyms
         // ("9+", "OK", "Continue") have no camelHump, so they pass through unchanged.
-        if (Element.parent?.parent?.name == "BindingRoot_SquadOverviewPlayerBlock")
+        if (MatchPlayerRow != null)
         {
             var rowTexts = new System.Collections.Generic.List<string>();
             CollectTextsTagsLast(rowTexts);
@@ -410,7 +410,10 @@ internal class ButtonAdapter : PluginAdapterBase
     // structured announcement (FormButton, MessageButton, the player card, ...) set this
     // false so their whole label renders, with no secondary. A new such subclass that wants
     // the full label must override this too.
-    protected virtual bool SplitsLabel => true;
+    protected virtual bool SplitsLabel => MatchPlayerRow == null;
+
+    protected VisualElement MatchPlayerRow =>
+        Element.parent?.parent is { name: "BindingRoot_SquadOverviewPlayerBlock" } row ? row : null;
 
     // Both re-collect live rather than caching a split.
     public override string GetPrimaryLabel()
@@ -451,18 +454,27 @@ internal class ButtonAdapter : PluginAdapterBase
     {
         var leadTexts = new System.Collections.Generic.List<string>();
         var tagTexts = new System.Collections.Generic.List<string>();
-        CollectTextsSplittingTags(NativeActionRoot() ?? Element, texts, leadTexts, tagTexts, ExcludedTextNodeNames, ExcludedSubtreeTypeNames);
+        var matchRow = MatchPlayerRow;
+        CollectTextsSplittingTags(NativeActionRoot() ?? Element, texts, leadTexts, tagTexts,
+            matchRow == null ? ExcludedTextNodeNames : SquadPlayerButtonAdapter.MatchTextExclusions, ExcludedSubtreeTypeNames);
         if (leadTexts.Count > 0)
             texts.InsertRange(0, leadTexts);
         texts.AddRange(tagTexts);
         var radial = OwnRadialGauge(Element);
         if (radial != null) texts.Add(new RadialGaugeAdapter(radial).GetState());
         MergeColonSeparators(texts);
-        if (Element.parent?.parent?.name == "BindingRoot_SquadOverviewPlayerBlock")
+        if (MatchPlayerRow != null)
         {
-            var player = Server.MatchSquadReadout.RowPlayerName(Element);
+            var player = Server.MatchSquadReadout.RowPlayerName(matchRow);
             if (!string.IsNullOrEmpty(player) && !texts.Exists(text => Speech.TextFilters.CleanForDisplay(text).Contains(player)))
                 texts.Insert(System.Math.Min(1, texts.Count), player);
+            if (!string.IsNullOrWhiteSpace(player))
+            {
+                var morale = SquadPlayerButtonAdapter.ReadMatchMorale(Element, matchRow);
+                if (!string.IsNullOrWhiteSpace(morale) && !texts.Contains(morale))
+                    texts.Add(morale);
+                Server.MatchSquadReadout.AppendPlayerDetails(matchRow, texts);
+            }
         }
     }
 

@@ -8,6 +8,10 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.10]
+
+- Include live player condition, goals, assists and cards in Companion match player names when the game supplies those values.
+
 ## [0.2.9]
 
 - Announce live match commentary as ordered additions to the Companion live region.
