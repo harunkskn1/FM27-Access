@@ -8,6 +8,14 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.4]
+
+- Check sooner for newly opened inbox messages and avoid refreshing the inbox twice after closing a message.
+- Expose the Draft Create a Club screen's native logo, kit styles, colours, and shuffle controls in Companion.
+- Keep the screen usable when an optional native button caption cannot be read.
+
+## [0.2.3]
+
 - Read the current message identity from the same visible pane as its contents
   when changing messages after closing the previous one.
 
