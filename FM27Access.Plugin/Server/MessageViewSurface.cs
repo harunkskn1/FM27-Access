@@ -165,13 +165,13 @@ internal static class MessageViewSurface
     internal static void BeforeNativeContentAction(IAccessibleElement element)
     {
         if (!_open || IsStale(out var panel) || element is not Adapters.PluginAdapterBase adapter) return;
-        var content = FindByName(panel, ContentRootName);
-        if (content == null) return;
+        var pane = ReadPane(panel);
+        if (pane == null) return;
         for (var parent = adapter.BackingElement; parent != null; parent = parent.hierarchy.parent)
-            if (parent.Pointer == content.Pointer)
+            if (parent.Pointer == pane.Content.Pointer)
             {
                 ReplacedMessageHistory.BeforeContentAction(
-                    MessageVerificationKey.Create(ReadPaneId(panel), ReadPaneSubject(panel)));
+                    MessageVerificationKey.Create(pane.Id, pane.Subject));
                 return;
             }
     }
@@ -199,6 +199,8 @@ internal static class MessageViewSurface
             int request = 0;
             int firstFrame = 0;
             long start = 0;
+            int? previousId = null;
+            string lastPaneState = "no foreground inbox";
             MessageSearchReturn.Origin searchOrigin = null;
             var actErr = ServerHandles.Run(id, h =>
             {
@@ -218,6 +220,7 @@ internal static class MessageViewSurface
                 // extra frame to retire that command before activation.
                 var top = TopPanel();
                 initialTop = top != null ? PanelIdentity(top) : "";
+                if (top?.name == PanelName) previousId = ReadPane(top)?.Id;
                 searchOrigin = MessageSearchReturn.Capture(top?.TryCast<SI.Bindable.Panel>(), row.MessageId);
                 _searchOrigin = null;
                 request = ++_openRequest;
@@ -251,12 +254,17 @@ internal static class MessageViewSurface
                     {
                         // Confirm and open the same foreground pane on the same
                         // Unity frame. A later dispatch can see a different pane.
-                        if (MessageVerificationKey.Matches(expected, ReadPaneId(top), ReadPaneSubject(top)))
+                        var pane = ReadPane(top);
+                        if (pane != null && MessageVerificationKey.Matches(expected, pane.Id, pane.Subject))
                         {
-                            OpenOnPanel(top);
+                            OpenOnPanel(top, pane);
                             _searchOrigin = searchOrigin;
                             return "opened";
                         }
+                        lastPaneState = pane == null ? "no unique active title" :
+                            pane.Id == null ? "title has no message reference" :
+                            pane.Id == MessageVerificationKey.Id(expected) ? "requested reference, title unconfirmed" :
+                            pane.Id == previousId ? "previous message still bound" : "different message bound";
                     }
                     // No Messages panel on screen: either the dashboard click's navigation to it
                     // is still in flight (wait) or the click went somewhere else entirely (a
@@ -278,7 +286,7 @@ internal static class MessageViewSurface
                 }
                 if (state == "expired")
                 {
-                    Degrade.Note("message view: the foreground pane did not confirm the requested message within the native binding budget");
+                    Degrade.Note("message view: the foreground pane did not confirm the requested message within the native binding budget: " + lastPaneState);
                     return "Message did not open.";
                 }
                 System.Threading.Thread.Sleep(OpenStepMs);
@@ -404,12 +412,15 @@ internal static class MessageViewSurface
         {
             bool opened = MainThreadDispatcher.Invoke(() =>
             {
-                var panel = FindMessagesPanel();
-                if (panel == null) return false;
-                var current = ReadPaneSubject(panel);
+                var panel = TopPanel();
+                if (panel?.name != PanelName) return false;
+                var pane = ReadPane(panel);
+                if (pane == null) return false;
                 if (!MessageVerificationKey.Id(expected).HasValue
                     && ScreenWalker.FindMessageRowBySubject(panel, expected) == null) return false;
-                return MessageVerificationKey.Matches(expected, ReadPaneId(panel), current) && OpenNow(restoring: true);
+                if (!MessageVerificationKey.Matches(expected, pane.Id, pane.Subject)) return false;
+                OpenOnPanel(panel, pane, restoring: true);
+                return true;
             });
             if (opened) return true;
             if (superseded() || Environment.TickCount64 >= deadline) return false;
@@ -421,21 +432,13 @@ internal static class MessageViewSurface
 
     // Flip open, anchored to the current top panel, and record the view's history entry so a later
     // Back can bring the player back to this message. Main thread.
-    private static bool OpenNow(bool restoring = false)
-    {
-        var top = TopPanel();
-        if (top == null || top.name != PanelName) return false;
-        OpenOnPanel(top, restoring);
-        return true;
-    }
-
-    private static void OpenOnPanel(VisualElement top, bool restoring = false)
+    private static void OpenOnPanel(VisualElement top, ReadingPane pane, bool restoring = false)
     {
         _panelIdentity = PanelIdentity(top);
         _open = true;
 
         var live = GameHistory.TryRead();
-        var key = MessageVerificationKey.Create(ReadPaneId(top), ReadPaneSubject(top));
+        var key = MessageVerificationKey.Create(pane.Id, pane.Subject);
         if (live != null && !ReplacedMessageHistory.NoteOpened(key, restoring))
             MessageViewHistory.Current.NoteOpened(live.Value.Index, live.Value.Shape,
                 key);
@@ -458,8 +461,8 @@ internal static class MessageViewSurface
             return null;
         }
 
-        var contentRoot = FindByName(panel, ContentRootName);
-        if (contentRoot == null)
+        var pane = ReadPane(panel);
+        if (pane == null)
         {
             Degrade.Note("message view: reading pane missing, closing");
             CloseIfOpen();
@@ -470,15 +473,14 @@ internal static class MessageViewSurface
         {
             new ScreenWalker.StopItem { Element = new CloseAdapter() },
         };
-        items.AddRange(ScreenWalker.WalkMessageContent(contentRoot));
+        items.AddRange(ScreenWalker.WalkMessageContent(pane.Content));
 
-        string title = ReadPaneSubject(panel);
-        var subject = FindByName(contentRoot, SubjectElementName);
-        if (!string.IsNullOrEmpty(title) && subject != null)
+        string title = pane.Subject;
+        if (!string.IsNullOrEmpty(title))
             foreach (var item in items)
                 if (item is ScreenWalker.StopItem stop
                     && stop.Element is Adapters.PluginAdapterBase native
-                    && native.BackingElement.Pointer == subject.Pointer)
+                    && native.BackingElement.Pointer == pane.TitleElement.Pointer)
                 {
                     stop.IsSectionTitle = true;
                     break;
@@ -521,34 +523,34 @@ internal static class MessageViewSurface
         return panel.name ?? "";
     }
 
-    // The reading pane's current subject, cleaned and trimmed — the open-verification anchor and
-    // the modal's title. Null when unreadable.
-    internal static int? ReadPaneId(VisualElement panel)
-        => NativeMessageIdentity.Read(panel == null ? null : FindByName(panel, ContentRootName));
+    internal static int? CurrentMessageId => ReadPane(FindMessagesPanel())?.Id;
 
-    internal static int? CurrentMessageId => ReadPaneId(FindMessagesPanel());
+    private sealed record ReadingPane(VisualElement Content, TextElement TitleElement, int? Id, string Subject);
 
-    private static string ReadPaneSubject(VisualElement panel)
+    // Close only dismisses the Companion page. The native pane remains bound
+    // to the previous message until the next selection. Start at the visible
+    // MessageTitle (the same binding path as the native MessageTitle probe).
+    // Starting at the outer container skips any closer binding root that
+    // supplies the title and may instead read a retained outer NewsItem alias.
+    private static ReadingPane ReadPane(VisualElement panel)
     {
-        var content = FindByName(panel, ContentRootName);
-        if (content == null) return null;
-        var titleEl = FindByName(content, SubjectElementName);
-        var text = titleEl?.TryCast<TextElement>()?.text;
-        if (string.IsNullOrEmpty(text)) return null;
-        var cleaned = TextFilters.CleanForDisplay(text).Trim();
-        return cleaned.Length > 0 ? cleaned : null;
-    }
-
-    private static VisualElement FindByName(VisualElement root, string name)
-    {
-        if (root.name == name) return root;
-        int n = root.hierarchy.childCount;
-        for (int i = 0; i < n; i++)
+        ReadingPane pane = null;
+        foreach (var title in NativeTreeQuery.All<TextElement>(panel, SubjectElementName))
         {
-            var r = FindByName(root.hierarchy[i], name);
-            if (r != null) return r;
+            if (title.panel == null || !ElementBridge.IsVisibleInHierarchy(title)) continue;
+            for (var parent = title.hierarchy.parent; parent != null; parent = parent.hierarchy.parent)
+            {
+                if (parent.Pointer == panel.Pointer) break;
+                if (parent.name != ContentRootName) continue;
+                if (pane != null) return null;
+                var text = title.text;
+                var subject = string.IsNullOrEmpty(text) ? null : TextFilters.CleanForDisplay(text).Trim();
+                pane = new(parent, title, NativeMessageIdentity.Read(title),
+                    string.IsNullOrEmpty(subject) ? null : subject);
+                break;
+            }
         }
-        return null;
+        return pane;
     }
 
     /// <summary>The view's dismiss stop, first in the section (the modal-page precedent).</summary>

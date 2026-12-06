@@ -31,6 +31,30 @@ test('a different native inbox identity invalidates the remembered return',()=>{
 test('a confirmed native close releases the preceding HTML stash',()=>{const s=create();s.open();assert.ok(s.context.FM.core.msgStash);s.land([['first','11'],['returned','22']]);assert.equal(s.context.FM.core.msgStash,null);});
 test('an intermediate inbox before the view opens keeps the original stash',()=>{const s=create();s.open();s.view.viewObserved=false;s.context.FMTOKEN='Messages';s.view.refreshUnread();assert.ok(s.context.FM.core.msgStash);assert.equal(s.view.refreshAfterClose,true);});
 
+test('successive open and close cycles dispatch once per message and restore the correct focus',async()=>{
+ const s=create({same:true}),sent=[];
+ const rows=[['message-a','11'],['message-b','22'],['message-c','33']];
+ const body={id:'message-body',focus(){s.document.activeElement=this;}};
+ const query=s.document.querySelector;
+ s.document.querySelector=selector=>selector==='[data-fm-msg-body]'?body:query(selector);
+ s.context.FM.core.command=(url,reply)=>{sent.push(url);reply('');return Promise.resolve();};
+ for(const [id,message] of rows){
+  s.setRows(rows);
+  s.view.open(id);
+  await Promise.resolve();
+  assert.equal(s.view.returnMessageId,message);
+  s.context.FMTOKEN='Messages\x1fmsgview:open';
+  s.view.focusBody();
+  assert.equal(s.focus(),'message-body');
+  s.view.close();
+  s.land(rows);
+  assert.equal(s.focus(),id);
+  assert.equal(s.context.FM.core.msgStash,null);
+ }
+ assert.deepEqual(sent.map(url=>new URL(url,'http://localhost').searchParams.get('id')),
+  ['message-a',null,'message-b',null,'message-c',null]);
+});
+
 function pending(){
  const s=create({same:true});let finish,fail;const sent=[],feedback=[];let refreshes=0;
  s.context.FM.core.refreshing=true;

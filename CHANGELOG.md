@@ -8,6 +8,9 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+- Read the current message identity from the same visible pane as its contents
+  when changing messages after closing the previous one.
+
 ## [0.2.2]
 
 - Give the Inbox time to finish binding the selected message after the first

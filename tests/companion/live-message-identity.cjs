@@ -5,8 +5,25 @@ const {default:AxeBuilder}=require('@axe-core/playwright');
  const c=await require('./original-client.cjs')({networkDiagnostics:true}),{page,poll,settled,activate}=c;
  const checks=[],audits=[],observations={},routeErrors=[];let releaseBodies;
  const view=()=>page.locator('[data-fm-message-view-id]');
- async function nativePane(){const probe=await c.fetchText('/nodeprobe?type=MessageTitle&depth=1');const ids=[...probe.matchAll(/NewsItem = FM\.UI\.NewsItemReference[^\n]*\{UniqueId=(\d+)\}/g)].map(m=>m[1]);assert.ok(ids.length,'Actual pane NewsItemReference must be readable');assert.equal(new Set(ids).size,1,'Native reading-pane aliases agree');return ids[0];}
- async function open(id){const button=page.locator('tr[data-fm-message-id="'+id+'"] button[onclick*="msgview.open"]');await button.focus();const r=page.waitForResponse(r=>new URL(r.url()).pathname==='/message/open');r.catch(()=>{});await page.keyboard.press('Enter');assert.equal(await(await r).text(),'');await poll(async()=>await view().count()===1&&await view().getAttribute('data-fm-message-view-id')===id,'exact message '+id);await settled();assert.equal(await nativePane(),id);await poll(()=>page.locator('[data-fm-msg-body]').first().evaluate(e=>e===document.activeElement),'message body focus');}
+ async function nativePane(){const probe=await c.fetchText('/nodeprobe?type=MessageTitle&depth=1');const id=probe.match(/^  NewsItem = FM\.UI\.NewsItemReference[^\n]*\{UniqueId=(\d+)\}/m)?.[1];assert.ok(id,'The nearest native MessageTitle reference must be readable');return id;}
+ async function open(id,key='Enter'){
+  const button=page.locator('tr[data-fm-message-id="'+id+'"] button[onclick*="msgview.open"]');
+  let sends=0;
+  const count=request=>{if(new URL(request.url()).pathname==='/message/open')sends++;};
+  page.on('request',count);
+  try{
+   await button.focus();
+   const reply=page.waitForResponse(r=>new URL(r.url()).pathname==='/message/open');
+   reply.catch(()=>{});
+   await page.keyboard.press(key);
+   assert.equal(await(await reply).text(),'');
+   await poll(async()=>await view().count()===1&&await view().getAttribute('data-fm-message-view-id')===id,'exact message '+id);
+   await settled();
+   assert.equal(await nativePane(),id);
+   await poll(()=>page.locator('[data-fm-msg-body]').first().evaluate(e=>e===document.activeElement),'message body focus');
+   assert.equal(sends,1);
+  }finally{page.off('request',count);}
+ }
  async function close(){await page.keyboard.press('Escape');await poll(async()=>await view().count()===0,'native inbox return');await settled();}
  async function all(){await activate(page.getByRole('tab',{name:'Tudo',exact:true}));await settled();await newest();}
  async function newest(){
@@ -24,6 +41,13 @@ const {default:AxeBuilder}=require('@axe-core/playwright');
   assert.equal(rows.length,await page.locator('button[onclick*="msgview.open"]').count(),'Every currently rendered native message has its real identifier');
   const group=rows.filter(r=>r.key===rows.find(r=>rows.filter(x=>x.key===r.key).length>=3)?.key);assert.ok(group.length>=3,'Requires three actual same-title/sender/time QA reports');assert.equal(new Set(group.map(r=>r.id)).size,group.length);observations.duplicates=group;
   const [a,b,d]=group.map(r=>r.id);
+  for(const [id,key] of [[a,'Enter'],[b,'Space'],[d,'Enter']]){
+   await open(id,key);
+   await close();
+   await poll(()=>page.locator('tr[data-fm-message-id="'+id+'"] button[onclick*="msgview.open"]')
+     .evaluate(button=>button===document.activeElement),'origin row focus after close');
+  }
+  checks.push('Three distinct native messages open and close on the same inbox visit, with one command per Enter/Space press and exact body and return focus');
   await open(a);const focused=await page.evaluate(()=>document.activeElement?.id);await page.evaluate(()=>FM.core.refresh(false,true));await settled();assert.equal(await page.evaluate(()=>document.activeElement?.id),focused);assert.equal(await view().getAttribute('data-fm-message-view-id'),a);
   const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();audits.push({name:'Identified duplicate medical report',violations:audit.violations.map(v=>v.id)});assert.deepEqual(audit.violations,[]);
   checks.push('Actual identical-title/sender/time reports retain distinct native UniqueId values; selected view and independent native pane reference agree, with body/neutral focus and clean axe');
