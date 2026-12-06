@@ -8,6 +8,10 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.6]
+
+- Read each live match player's native condition, body language, goals, assists, and card status when focused.
+
 ## [0.2.5]
 
 - Add a persistent dark theme to the Companion with an accessible toggle and keyboard shortcut.

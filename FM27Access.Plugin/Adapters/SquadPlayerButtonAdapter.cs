@@ -47,10 +47,10 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         var moraleLabel = GetMoraleLabel(dataFrame);
 
         var suffix = "";
+        if (conditionLabel != null)
+            suffix += $", condition {conditionLabel}";
         if (moraleLabel != null)
             suffix += $", {moraleLabel}";
-        if (conditionLabel != null)
-            suffix += $", {conditionLabel} condition";
 
         return suffix + StatusSuffix();
     }
@@ -75,9 +75,9 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         if (status.Assists > 0)
             suffix += $", {status.Assists} assist{(status.Assists == 1 ? "" : "s")}";
         if (status.Yellow)
-            suffix += ", booked";
+            suffix += ", yellow card";
         if (status.Red)
-            suffix += ", sent off";
+            suffix += ", red card";
         if (status.InjuryType != 0)
             suffix += $", injured, injury code {status.InjuryType}";
 
