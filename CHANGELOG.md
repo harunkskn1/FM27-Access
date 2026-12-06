@@ -8,6 +8,8 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+- Ensure live match player details reach the Companion button name and refresh as the game updates.
+
 ## [0.2.6]
 
 - Read each live match player's native condition, body language, goals, assists, and card status when focused.

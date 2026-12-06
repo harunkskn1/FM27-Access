@@ -1925,7 +1925,34 @@ internal static class HtmlRenderer
     // shows the tile unlocked until a manual refresh.
     internal static string ButtonDisplay(IAccessibleElement el)
     {
-        string label = DisplayText.Of(el);
+        string label = DisplayText.Of(el) ?? "";
+        // The match strip can expose a player's native button without the nested dropdown
+        // shape used by SquadPlayerButtonAdapter. In that case the speech adapter has no
+        // opportunity to contribute its detail to the Companion's actual HTML button name.
+        // Resolve the exact enclosing match row and append its live detail here as well; this
+        // method is shared by initial rendering and LiveValues, so focus names update in place.
+        if (el is Adapters.PluginAdapterBase pluginElement
+            && el is not Adapters.SquadPlayerButtonAdapter
+            && pluginElement.BackingElement != null)
+        {
+            var row = MatchSquadReadout.PlayerRowRoot(pluginElement.BackingElement);
+            var playerName = row == null ? null : MatchSquadReadout.RowPlayerName(row);
+            if (!string.IsNullOrWhiteSpace(playerName))
+            {
+                var detail = Adapters.SquadPlayerButtonAdapter.DetailSuffixFor(row);
+                if (!string.IsNullOrWhiteSpace(detail)
+                    && label.IndexOf(detail.TrimStart(',', ' '), StringComparison.Ordinal) < 0)
+                {
+                    // The row is the identity boundary; if this button's own caption
+                    // omits the name, use the row's bound player name rather than risk
+                    // exposing a shirt number or unrelated neighbouring text.
+                    if (label?.IndexOf(playerName, StringComparison.OrdinalIgnoreCase) >= 0)
+                        label += detail;
+                    else
+                        label = playerName + detail;
+                }
+            }
+        }
         if (HasStateToken(el, "locked")) label += ", locked";
         // A popup checkbox group's header carries how many of its rows are chosen, which the
         // collapsed group otherwise hides (the expanded/collapsed half is aria-expanded).

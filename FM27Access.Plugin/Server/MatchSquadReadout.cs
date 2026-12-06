@@ -502,6 +502,11 @@ internal static class MatchSquadReadout
         }
     }
 
+    // Return the exact live match row so the Companion renderer can enrich whichever
+    // native button it exposes for that player, even when the row does not use the
+    // specialized player-dropdown adapter.
+    internal static VisualElement PlayerRowRoot(VisualElement element) => FindRowRoot(element);
+
     private static SI.Bindable.IReadOnlyNode FindNodeNamed(SI.Bindable.IReadOnlyNode node, string name, int depth)
     {
         if (depth > 4) return null;
