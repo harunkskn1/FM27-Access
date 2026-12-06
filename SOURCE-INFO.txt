@@ -1,0 +1,5 @@
+FM27 Access source
+Version: 0.2.0
+Commit: 596ee67006dbd95b966dd9085d76ae76a7a7963b
+WorkingTreeDirty: false
+Repository: https://github.com/leoguimaoficial/Football-Manager-2027-Access

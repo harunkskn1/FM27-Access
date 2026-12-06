@@ -1,0 +1,13 @@
+{
+  "panelName": "GameCreationGameSummaryScreen",
+  "headings": [
+    { "match": { "name": "ClubName", "typeName": "SIText" }, "level": 2 },
+    { "match": { "name": "StartDateLabel", "typeName": "SIText" }, "level": 2 }
+  ],
+  "hides": [
+    {
+      "match": { "parentName": "Header", "typeName": "SIText" }
+    }
+  ],
+  "renames": []
+}

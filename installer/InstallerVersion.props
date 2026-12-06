@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <InstallerEngineVersion>1.0.5</InstallerEngineVersion>
+    <Version>$(InstallerEngineVersion)</Version>
+  </PropertyGroup>
+</Project>
