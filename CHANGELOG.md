@@ -8,6 +8,10 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.9]
+
+- Announce live match commentary as ordered additions to the Companion live region.
+
 ## [0.2.8]
 
 - Restore the match behavior from 0.2.5 while keeping its Companion accessibility improvements.
