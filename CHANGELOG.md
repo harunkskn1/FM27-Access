@@ -8,6 +8,12 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.5]
+
+- Add a persistent dark theme to the Companion with an accessible toggle and keyboard shortcut.
+- Improve headings and controls on the Shuffle Draft home, lobby, and club creation screens.
+- Keep message opening responsive and avoid duplicate inbox refreshes.
+
 ## [0.2.4]
 
 - Check sooner for newly opened inbox messages and avoid refreshing the inbox twice after closing a message.

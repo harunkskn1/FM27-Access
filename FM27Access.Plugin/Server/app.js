@@ -4130,7 +4130,35 @@ FM.navigator = {
 
 // Single keydown listener dispatches to registered handlers; dropdown before nav preserves the
 // old early-return precedence.
+function applyCompanionTheme(dark) {
+  document.body.dataset.theme = dark ? 'dark' : 'light';
+  var button = document.getElementById('fm-theme-toggle');
+  if (button) {
+    button.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    button.textContent = dark ? 'Light theme' : 'Dark theme';
+  }
+}
+
+var companionTheme = 'light';
+try {
+  companionTheme = localStorage.getItem('fm27-companion-theme') === 'dark' ? 'dark' : 'light';
+} catch (_) {}
+applyCompanionTheme(companionTheme === 'dark');
+document.addEventListener('click', function (e) {
+  if (!e.target || e.target.id !== 'fm-theme-toggle') return;
+  companionTheme = companionTheme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('fm27-companion-theme', companionTheme); } catch (_) {}
+  applyCompanionTheme(companionTheme === 'dark');
+});
+
 document.addEventListener('keydown', function (e) {
+  if (e.altKey && e.shiftKey && e.code === 'KeyD' && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    companionTheme = companionTheme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('fm27-companion-theme', companionTheme); } catch (_) {}
+    applyCompanionTheme(companionTheme === 'dark');
+    return;
+  }
   // Pressing the modifier of a history chord is not a new cursor choice. Keep
   // the preceding handoff intact until the actual key (Tab, bracket, etc.).
   if (e.key === 'Alt' || e.key === 'Control' || e.key === 'Shift' || e.key === 'Meta') { return; }
