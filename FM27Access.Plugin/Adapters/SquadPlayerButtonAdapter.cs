@@ -11,9 +11,9 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
     // The detailed label includes condition and body language on both surfaces: speech
     // reads GetAnnouncement, the HTML surface reads GetLabel (via DisplayText), and the
     // live-values channel re-reads GetLabel each tick so condition/morale refresh in place.
-    public override string GetLabel() => base.GetLabel() + DetailSuffixFor(Element);
+    public override string GetLabel() => base.GetLabel() + DetailSuffix();
 
-    public override string GetAnnouncement() => base.GetAnnouncement() + DetailSuffixFor(Element);
+    public override string GetAnnouncement() => base.GetAnnouncement() + DetailSuffix();
 
     // The player card is a custom HTML feature that deliberately shows its whole label
     // (name plus condition/morale detail), so it does not split into primary/secondary.
@@ -37,33 +37,33 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
     // SIText only (never the condition/morale sprites), so appending here adds the detail
     // exactly once; a real player card always has name text, so its empty-texts fallback to
     // GetLabel never fires.
-    internal static string DetailSuffixFor(VisualElement element)
+    private string DetailSuffix()
     {
-        var dataFrame = FindByName(element, "Data frame");
+        var dataFrame = FindByName(Element, "Data frame");
         if (dataFrame == null)
             return "";
 
-        var conditionLabel = GetConditionLabel(element, dataFrame);
-        var moraleLabel = GetMoraleLabel(element, dataFrame);
+        var conditionLabel = GetConditionLabel(dataFrame);
+        var moraleLabel = GetMoraleLabel(dataFrame);
 
         var suffix = "";
-        if (conditionLabel != null)
-            suffix += $", condition {conditionLabel}";
         if (moraleLabel != null)
             suffix += $", {moraleLabel}";
+        if (conditionLabel != null)
+            suffix += $", {conditionLabel} condition";
 
-        return suffix + StatusSuffix(element);
+        return suffix + StatusSuffix();
     }
 
     // Goals, assists, cards and injury, from the row's binding node in a single read. The
     // rendered spacer text is the fallback for goals/assists only — it is all the DOM can tell
     // us — and an existing-but-unreadable row says so rather than implying a clean sheet.
-    private static string StatusSuffix(VisualElement element)
+    private string StatusSuffix()
     {
-        var read = Server.MatchSquadReadout.TryReadRowStatus(element, out var status);
+        var read = Server.MatchSquadReadout.TryReadRowStatus(Element, out var status);
         if (read != Server.MatchSquadReadout.RowStatusRead.Ok)
         {
-            var fallback = SpacerCountSuffix(element);
+            var fallback = SpacerCountSuffix();
             return read == Server.MatchSquadReadout.RowStatusRead.Unreadable
                 ? fallback + $", match status {Speech.Degrade.Unavailable}"
                 : fallback;
@@ -75,9 +75,9 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         if (status.Assists > 0)
             suffix += $", {status.Assists} assist{(status.Assists == 1 ? "" : "s")}";
         if (status.Yellow)
-            suffix += ", yellow card";
+            suffix += ", booked";
         if (status.Red)
-            suffix += ", red card";
+            suffix += ", sent off";
         if (status.InjuryType != 0)
             suffix += $", injured, injury code {status.InjuryType}";
 
@@ -96,13 +96,13 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         Speech.Log.Info($"[SquadPlayerButton] Unmapped MatchInjuryType code {code} seen live");
     }
 
-    private static string SpacerCountSuffix(VisualElement element)
+    private string SpacerCountSuffix()
     {
         var suffix = "";
-        var goals = ReadSpacerCount(element, "goalSpacer");
+        var goals = ReadSpacerCount(Element, "goalSpacer");
         if (goals != null)
             suffix += $", {goals} goal{(goals == "1" ? "" : "s")}";
-        var assists = ReadSpacerCount(element, "assistSpacer");
+        var assists = ReadSpacerCount(Element, "assistSpacer");
         if (assists != null)
             suffix += $", {assists} assist{(assists == "1" ? "" : "s")}";
         return suffix;
@@ -140,7 +140,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         return null;
     }
 
-    private static string GetConditionLabel(VisualElement element, VisualElement dataFrame)
+    private string GetConditionLabel(VisualElement dataFrame)
     {
         var conditionIcon = FindByName(dataFrame, "Conditionicon");
         if (conditionIcon == null)
@@ -150,7 +150,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         // are coarse — 91–100 all render the same "Excellent" heart — while the number moves
         // continuously. The sprite word is the fallback when the binding is unreadable: the
         // game's own truth, just coarser.
-        if (Server.MatchSquadReadout.TryReadRowCondition(element, out var percent))
+        if (Server.MatchSquadReadout.TryReadRowCondition(Element, out var percent))
             return Math.Round(percent).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%";
 
         var spriteName = SpriteHelper.ReadSpriteName(conditionIcon);
@@ -165,7 +165,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         return null;
     }
 
-    private static string GetMoraleLabel(VisualElement element, VisualElement dataFrame)
+    private string GetMoraleLabel(VisualElement dataFrame)
     {
         var moraleImage = FindMoraleImage(dataFrame);
         if (moraleImage == null)
@@ -175,7 +175,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         // row's BodyLanguage binding (per user): the icon collapses it to positive/neutral/
         // negative, which is what the sprite mapping below yields — kept as the fallback when
         // the binding is unreadable (truthful, just vaguer).
-        if (Server.MatchSquadReadout.TryReadRowBodyLanguage(element, out var detailed))
+        if (Server.MatchSquadReadout.TryReadRowBodyLanguage(Element, out var detailed))
             return detailed;
 
         string spriteName;
