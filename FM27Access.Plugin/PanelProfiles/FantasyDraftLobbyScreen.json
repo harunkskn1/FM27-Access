@@ -1,0 +1,7 @@
+{
+  "panelName": "FantasyDraftLobbyScreen",
+  "headings": [
+    { "match": { "parentName": "DraftInfo", "typeName": "SIText" }, "level": 2 },
+    { "match": { "name": "CountText", "typeName": "SIText" }, "level": 2 }
+  ]
+}

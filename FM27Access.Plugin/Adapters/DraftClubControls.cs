@@ -42,7 +42,18 @@ internal static class DraftClubControls
             "TertiaryColor" => "Colour 3",
             _ => null
         };
-        if (action == null || !IsDraftClub(element)) return null;
+        if (action == null) return null;
+        if (name is "PrimaryColor" or "SecondaryColor" or "TertiaryColor")
+        {
+            for (var current = element; current != null; current = current.hierarchy.parent)
+            {
+                var template = current.TryCast<TemplateContainer>()?.templateId;
+                if (current.name is "FantasyDraft_CoreColoursPicker" or "FantasyDraft_CoreColousPicker"
+                    || template is "FantasyDraft_CoreColoursPicker" or "FantasyDraft_CoreColousPicker")
+                    return "Core colours, " + action;
+            }
+        }
+        if (!IsDraftClub(element)) return null;
         var kit = FindKit(element);
         if (kit == null) return null;
         if (name is "ShuffleButton" or "AdvancedButton") return $"{KitCaption(kit)}, {action}";

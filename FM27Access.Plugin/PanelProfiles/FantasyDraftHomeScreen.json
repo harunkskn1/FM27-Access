@@ -1,0 +1,9 @@
+{
+  "panelName": "FantasyDraftHomeScreen",
+  "headings": [
+    { "match": { "name": "FantasyDraftHomeScreenCreateDraft", "typeName": "SIText" }, "level": 2 },
+    { "match": { "name": "FantasyDraftHomeScreenJoinDraft", "typeName": "SIText" }, "level": 2 },
+    { "match": { "name": "FantasyDraftHomeScreenQuickStart", "typeName": "SIText" }, "level": 2 },
+    { "match": { "name": "FantasyDraftHomeScreenQuickJoin", "typeName": "SIText" }, "level": 2 }
+  ]
+}
