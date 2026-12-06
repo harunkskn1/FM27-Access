@@ -1,0 +1,7 @@
+{
+  "panelName": "FantasyDraftCreateAClubScreen",
+  "headings": [
+    { "match": { "name": "KitHeader", "typeName": "SIText" }, "level": 2 },
+    { "match": { "name": "HeadingText", "typeName": "SIText" }, "level": 3 }
+  ]
+}

@@ -4568,8 +4568,15 @@ internal static class ScreenWalker
                 items.Add(formTable);return;
             }
         }
-        if(el.GetIl2CppType().Name=="GridSelector"&&FM27ColourSurface.TryPalette(el,items))return;
-        if(el.GetIl2CppType().Name=="ColourPicker")items.Add(new StopItem{Element=new FM27ColourSurface.Current(el.Cast<SI.Bindable.ColourPicker>())});
+        var widgetType = el.GetIl2CppType().Name;
+        if (widgetType == "SIInputStepper" && Adapters.DraftClubControls.TryGetStyleButtons(el, out var previous, out var next))
+        {
+            if (previous != null) items.Add(new StopItem { Element = previous });
+            if (next != null) items.Add(new StopItem { Element = next });
+            return;
+        }
+        if(widgetType=="GridSelector"&&FM27ColourSurface.TryPalette(el,items))return;
+        if(widgetType=="ColourPicker")items.Add(new StopItem{Element=new FM27ColourSurface.Current(el.Cast<SI.Bindable.ColourPicker>())});
 
         // The schedule calendar's weekday header row (DayNames: seven SIText "Monday".."Sunday", a
         // sibling of the "Weeks" grid) is redundant on the HTML surface, where the schedule table

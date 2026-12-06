@@ -23,19 +23,25 @@ internal static class StaticButtonCaption
 
     internal static string Read(VisualElement button)
     {
-        var asset = button.visualElementAsset;
-        if (asset?.fullTypeName != "SI.Bindable.SIButton") return null;
         string caption = null;
         int candidates = 0;
         try
         {
+            // Runtime-built or recycled buttons can have no readable UXML asset.
+            // A missing optional caption must leave the normal label fallback usable.
+            var asset = button?.visualElementAsset;
+            if (asset == null || asset.Pointer == IntPtr.Zero || asset.fullTypeName != "SI.Bindable.SIButton")
+                return null;
             for (int i = 0; i < asset.childCount; i++)
             {
                 var variant = asset[i];
-                if (variant.fullTypeName != "SI.Bindable.BindableSwitchElement") continue;
+                if (variant == null || variant.Pointer == IntPtr.Zero
+                    || variant.fullTypeName != "SI.Bindable.BindableSwitchElement") continue;
                 for (int j = 0; j < variant.childCount; j++)
                 {
-                    var text = variant[j].TryCast<VisualElementAsset>();
+                    var child = variant[j];
+                    if (child == null || child.Pointer == IntPtr.Zero) continue;
+                    var text = child.TryCast<VisualElementAsset>();
                     if (text?.fullTypeName != "SI.Bindable.SIText") continue;
                     candidates++;
                     caption = ReadTextAsset(text);

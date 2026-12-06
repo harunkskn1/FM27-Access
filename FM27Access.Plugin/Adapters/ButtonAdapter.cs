@@ -24,13 +24,16 @@ internal class ButtonAdapter : PluginAdapterBase
 
     public override string GetLabel()
     {
-        if (Element.name == PlayPauseButtonName)
+        var name = Element.name;
+        var draftLabel = DraftClubControls.ButtonLabel(Element, name);
+        if (draftLabel != null) return draftLabel;
+        if (name == PlayPauseButtonName)
             return PlayPauseLabel();
         var timelineEvent=MatchTimelineInput.EventCaption(Element);
         if(timelineEvent!=null)return timelineEvent;
         // A flag link's own nation is its identity. A wrapped-row fallback can
         // otherwise borrow the adjacent club's caption in compact fixture rows.
-        if (Element.name == "NationButton")
+        if (name == "NationButton")
             return PairedNationCaption() ?? NativeEntityName() ?? FindChildText() ?? "Nationality";
 
         // FindBestLabel's last resort is the element name; for an icon-only button that name is a
@@ -46,14 +49,14 @@ internal class ButtonAdapter : PluginAdapterBase
             if (rowTexts.Count > 0) return string.Join(", ", rowTexts);
         }
         var label = FindBestLabel();
-        if (label == Element.name) label = StaticButtonCaption.Read(Element)
+        if (label == name) label = StaticButtonCaption.Read(Element)
             ?? NativeButtonCommand.Label(Element.TryCast<SI.Bindable.SIButton>()) ?? label;
         if (label != null && !LooksLikeTemplateId(label)) return label;
 
         // FM27's shared fixture link puts the hit button beside its rendered
         // date/time/team content. Stay inside that same native component so
         // horizontal fixture rails retain their real match command and context.
-        if (Element.name == "MatchLinkButton" && Element.parent?.name == "MatchLink"
+        if (name == "MatchLinkButton" && Element.parent?.name == "MatchLink"
             && Element.parent.GetIl2CppType().Name == "ComponentElement")
         {
             var fixture = new System.Collections.Generic.List<string>();
@@ -97,7 +100,7 @@ internal class ButtonAdapter : PluginAdapterBase
         // A recognized action icon must win over the adjacent row's contents
         // (for example Delete beside a contract amount). Use the shared row
         // caption only when the compact template has no known icon meaning.
-        if (Element.name == "buttons-controls-pc-default")
+        if (name == "buttons-controls-pc-default")
         {
             var caption = FindWrappedRowText();
             if (!string.IsNullOrWhiteSpace(caption)) return caption;
@@ -107,7 +110,7 @@ internal class ButtonAdapter : PluginAdapterBase
         // of its destination panel (for example BWSL rather than Overview).
         // A reused ClubButton can sit beside a PLAYER link (clause tables).
         // Its own bound club/competition must win over that adjacent caption.
-        if (Element.name == "ClubButton")
+        if (name == "ClubButton")
         {
             var currentCaption = PairedEntityLink.CurrentCaption(Element.TryCast<SI.Bindable.SIButton>());
             if (currentCaption != null) return currentCaption;
