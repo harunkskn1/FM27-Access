@@ -8,6 +8,10 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.11]
+
+- Read focused match player details through the same live squad bindings as the condition shortcut.
+
 ## [0.2.10]
 
 - Include live player condition, goals, assists and cards in Companion match player names when the game supplies those values.

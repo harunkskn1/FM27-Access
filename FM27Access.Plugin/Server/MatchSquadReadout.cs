@@ -320,25 +320,29 @@ internal static class MatchSquadReadout
         return null;
     }
 
-    // Both match player button shapes read the actual reference from their own row.
+    private static readonly HashSet<string> PlayerDetailProperties = new(StringComparer.Ordinal)
+    {
+        ConditionProp, GoalsProp, AssistsProp, YellowCardProp, RedCardProp,
+    };
+
+    // Use the same row root and binding conversion as the live Alt+2 readout.
+    // Limit value reads to the five fields used in the focused player's label.
     internal static void AppendPlayerDetails(VisualElement row, List<string> label)
     {
         try
         {
             if (row.panel == null || !ElementBridge.IsVisibleInHierarchy(row)) return;
-            var node = BindingRecords.NodeOf(row);
-            var player = node == null ? null : BindingRecords.FindNode(node, "playerinfo", 0);
-            if (player == null || BindingRecords.ValueOf(player)?.Get()?.TryCast<FM.UI.MatchPlayerReference>() == null)
-                return;
+            var root = FindRowRoot(row);
+            if (root == null) return;
 
-            var fields = new PlayerDetailFields();
-            ReadPlayerDetails(player, 2, ref fields);
-            if (fields.Condition is >= 0 and <= 100)
-                label.Add(Math.Round(fields.Condition.Value).ToString(CultureInfo.InvariantCulture) + "% condition");
-            AppendCount(label, fields.Goals, "goal");
-            AppendCount(label, fields.Assists, "assist");
-            if (fields.Yellow) label.Add("yellow card");
-            if (fields.Red) label.Add("red card");
+            var values = ReadBindingValues(root, PlayerDetailProperties);
+            if (values.TryGetValue(ConditionProp, out var raw)
+                && TryParseTrailingDouble(raw, out var condition) && condition is >= 0 and <= 100)
+                label.Add(Math.Round(condition).ToString(CultureInfo.InvariantCulture) + "% condition");
+            AppendCount(label, values, GoalsProp, "goal");
+            AppendCount(label, values, AssistsProp, "assist");
+            if (ReadFlag(values, YellowCardProp)) label.Add("yellow card");
+            if (ReadFlag(values, RedCardProp)) label.Add("red card");
         }
         catch (Exception ex)
         {
@@ -346,35 +350,11 @@ internal static class MatchSquadReadout
         }
     }
 
-    private struct PlayerDetailFields
+    private static void AppendCount(List<string> label, Dictionary<string, string> values, string property, string word)
     {
-        public double? Condition, Goals, Assists;
-        public bool Yellow, Red;
-    }
-
-    // Fetch only the five values the label uses from the player's local remapper.
-    private static void ReadPlayerDetails(SI.Bindable.IReadOnlyNode parent, int depth, ref PlayerDetailFields fields)
-    {
-        foreach (var child in parent.Children)
-        {
-            switch (child.Name)
-            {
-                case ConditionProp: fields.Condition = BindingRecords.NumberOf(BindingRecords.ValueOf(child)); break;
-                case GoalsProp: fields.Goals = BindingRecords.NumberOf(BindingRecords.ValueOf(child)); break;
-                case AssistsProp: fields.Assists = BindingRecords.NumberOf(BindingRecords.ValueOf(child)); break;
-                case YellowCardProp: fields.Yellow = BindingRecords.FlagOf(BindingRecords.ValueOf(child)) == true; break;
-                case RedCardProp: fields.Red = BindingRecords.FlagOf(BindingRecords.ValueOf(child)) == true; break;
-                default:
-                    if (depth > 0) ReadPlayerDetails(child, depth - 1, ref fields);
-                    break;
-            }
-        }
-    }
-
-    private static void AppendCount(List<string> label, double? count, string word)
-    {
-        if (count is double value && value > 0 && double.IsFinite(value) && value == Math.Truncate(value))
-            label.Add(value.ToString(CultureInfo.InvariantCulture) + " " + word + (value == 1 ? "" : "s"));
+        if (values.TryGetValue(property, out var raw) && TryParseTrailingDouble(raw, out var count)
+            && count > 0 && double.IsFinite(count) && count == Math.Truncate(count))
+            label.Add(count.ToString(CultureInfo.InvariantCulture) + " " + word + (count == 1 ? "" : "s"));
     }
 
     /// <summary>
@@ -662,30 +642,30 @@ internal static class MatchSquadReadout
     /// remapper child under a "playerinfo" reference; walking the whole small subtree is simpler
     /// and more template-change-proof than hardcoding that intermediate path.
     /// </summary>
-    private static Dictionary<string, string> ReadBindingValues(SI.Bindable.BindingRoot root)
+    private static Dictionary<string, string> ReadBindingValues(SI.Bindable.BindingRoot root, HashSet<string> properties = null)
     {
         var values = new Dictionary<string, string>();
         var bindings = SI.Core.GameSubsystems.Get<SI.Bindable.BindingSubsystem>();
         var rootKey = root.Key;
         if (bindings == null || !bindings.TryGetNode(ref rootKey, out var node)) return values;
-        CollectNodeValues(bindings, node, 0, values);
+        CollectNodeValues(bindings, node, 0, values, properties);
         return values;
     }
 
     private static void CollectNodeValues(SI.Bindable.BindingSubsystem bindings,
-        SI.Bindable.IReadOnlyNode node, int depth, Dictionary<string, string> values)
+        SI.Bindable.IReadOnlyNode node, int depth, Dictionary<string, string> values, HashSet<string> properties)
     {
         if (depth > 4) return; // the wanted values sit at depth 2; bound tight so a read stays cheap
         foreach (var child in node.Children)
         {
             var childName = child.Name;
-            if (!values.ContainsKey(childName))
+            if ((properties == null || properties.Contains(childName)) && !values.ContainsKey(childName))
             {
                 var childKey = child.Key;
                 var value = bindings.Get(ref childKey);
                 if (value != null) values[childName] = value.ToString();
             }
-            CollectNodeValues(bindings, child, depth + 1, values);
+            CollectNodeValues(bindings, child, depth + 1, values, properties);
         }
     }
 
