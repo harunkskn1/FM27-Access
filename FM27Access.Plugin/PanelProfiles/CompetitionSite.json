@@ -1,6 +1,7 @@
 {
   "panelName": "CompetitionSite",
   "hides": [
+    { "match": { "name": "ContinentImage", "typeName": "SIImage" } },
     {
       "match": { "name": "CompButton", "typeName": "SIButton", "pathContains": "CompRatioFitter" }
     }

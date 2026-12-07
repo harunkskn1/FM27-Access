@@ -8,6 +8,12 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.13]
+
+- Explain how to open standings and detailed statistics from the competition overview.
+- Present competition leaders as tables and spell out Turkish standings column headings while retaining the game's filters, sorting and team actions.
+- Remove the redundant competition title and decorative continent image from the overview.
+
 ## [0.2.12]
 
 - Show live condition and available match events on the starting lineup's player buttons.

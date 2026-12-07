@@ -187,6 +187,8 @@ internal static class ScreenWalker
         FoldCoachWorkloadCounts(items);
         JoinCaptionedTotals(items);
         GameCreationSummary.Restructure(items, panelObj);
+        try { CompetitionSurface.Restructure(items, panelObj); }
+        catch (Exception ex) { Degrade.Note($"Competition layout unavailable: {ex.Message}"); }
         RestructureAdvancedSetup(items, panelObj);
         RestructureContractNegotiation(items, panelObj);
         RestructureTransferOffer(items, panelObj);
@@ -9098,6 +9100,7 @@ internal static class ScreenWalker
 
     internal sealed class NativeFormTableItem : RenderItem
     {
+        public string Caption;
         public string[] Headers;
         public List<List<List<RenderItem>>> Rows;
         public int RowHeader;
@@ -9359,6 +9362,7 @@ internal static class ScreenWalker
 
     internal sealed class TableItem : RenderItem
     {
+        public bool CompetitionStandings;
         public VisualElement Table;
         public Contexts.TableContext Context;
         public List<Contexts.TableHeader> Headers;

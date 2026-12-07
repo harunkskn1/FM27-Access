@@ -418,7 +418,9 @@ internal static class HtmlRenderer
     private static void RenderNativeFormTable(StringBuilder sb,ScreenWalker.NativeFormTableItem item)
     {
         if(item.Provisional)sb.Append(ProvisionalComment);
-        sb.Append("<table><thead><tr>");
+        sb.Append("<table>");
+        if (item.Caption != null) sb.Append("<caption>").Append(ServerText.EscapeText(item.Caption)).Append("</caption>");
+        sb.Append("<thead><tr>");
         foreach(string heading in item.Headers)sb.Append("<th scope=\"col\">").Append(ServerText.EscapeText(heading)).Append("</th>");
         sb.Append("</tr></thead><tbody>");
         foreach(var row in item.Rows)
@@ -2767,7 +2769,9 @@ internal static class HtmlRenderer
         // unique — so the two are separate controls driving the same page change.
         sb.Append(BuildPager(t, tablePath, "t"));
         AppendSelectionButtons(sb, t, tablePath);
+        bool standings = t.CompetitionStandings && CompetitionSurface.IsTurkishStandings(t.Headers);
         sb.Append("<table>");
+        if (standings) sb.Append("<caption>Puan durumu</caption>");
         var toggleCols = ToggleColumns(t.Rows);
         // Exactly one toggle column is a row-selection column ("Sel."); several are an assignment
         // grid (e.g. Coach Assignments), where every column is a real category whose header must
@@ -2810,7 +2814,7 @@ internal static class HtmlRenderer
                 // column is a real data column, not the selection column.
                 if (hc == selCol && IsBlankHeader(h.Text))
                     h.Text = "Selection";
-                RenderHeader(sb, h, tablePath, hc);
+                RenderHeader(sb, h, tablePath, hc, standings ? CompetitionSurface.StandingsHeader(h.Text) : null);
             }
             sb.Append("</tr></thead>");
         }
@@ -3044,7 +3048,7 @@ internal static class HtmlRenderer
     // A column header. A header with a sort button becomes an activatable button so Enter dispatches
     // the game's own sort (universal: any column can be tried, the game decides whether it reorders);
     // aria-sort carries the real state and nothing more. A non-button header is plain text.
-    internal static void RenderHeader(StringBuilder sb, Contexts.TableHeader h, string tablePath, int index)
+    internal static void RenderHeader(StringBuilder sb, Contexts.TableHeader h, string tablePath, int index, string label = null)
     {
         sb.Append("<th scope=\"col\"");
         string aria = AriaSort(h.SortState);
@@ -3064,11 +3068,11 @@ internal static class HtmlRenderer
             // opened with Shift+F10 or the Applications key like any other menu-bearing control.
             // Left-click still sorts; the two gestures are separate paths in the game too.
             AppendContextMenuAttr(sb, h.HasContextMenu);
-            sb.Append(">").Append(ServerText.EscapeText(h.Text)).Append("</button>");
+            sb.Append(">").Append(ServerText.EscapeText(label ?? h.Text)).Append("</button>");
         }
         else
         {
-            sb.Append(ServerText.EscapeText(h.Text));
+            sb.Append(ServerText.EscapeText(label ?? h.Text));
         }
         sb.Append("</th>");
     }
