@@ -430,7 +430,7 @@ internal static class AccessibilityServer
             // the match readout / playback action to speak; otherwise the navigation those
             // chords normally mean runs and the reply is empty on success, or the failure
             // message to speak.
-            ["/matchchord"] = Action(q => MatchChord(Query.Str(q, "digit"), Query.Str(q, "taps"))),
+            ["/matchchord"] = Action(q => MatchChord(Query.Str(q, "digit"), Query.Str(q, "taps"), Query.Str(q, "lang") == "tr")),
             // The same readouts individually, for direct dev-driver use. rank=worst flips the
             // ranking readouts to their double-tap (lowest three) variant.
             ["/matchscore"] = Action(_ => ScoreLineReadout()),
@@ -532,21 +532,22 @@ internal static class AccessibilityServer
     // toggle semantics.
     // Nav success ("Opening X") is suppressed — the screen change speaks for itself, matching
     // /nav and /bookmark — while a nav failure is returned for the client to speak.
-    private static string MatchChord(string digit, string taps)
+    private static string MatchChord(string digit, string taps, bool turkish)
     {
         bool detail = taps == "2";
         if (MatchBallLocation.IsMatchLive())
             return digit switch
             {
                 "tick" => detail ? MatchEventsReadout.Describe() : ScoreLineReadout(),
-                "1" => MatchSquadReadout.DescribeRatings(detail ? SquadRank.Worst : SquadRank.Best),
-                "2" => MatchSquadReadout.DescribeCondition(detail ? SquadRank.Worst : SquadRank.Best),
-                "3" => detail ? MatchSquadReadout.DescribeBodyLanguageDetail()
-                              : MatchSquadReadout.DescribeBodyLanguage(),
-                "4" => detail ? MatchConditionsReadout.DescribeCrowdMood()
-                              : MatchConditionsReadout.Describe(),
-                "5" => MatchBallLocation.DescribePossession() + ". " + MatchBallLocation.DescribeThird(),
-                "7" => MatchBallLocation.DescribeDistance(),
+                "1" => MatchSquadReadout.DescribeRatings(detail ? SquadRank.Worst : SquadRank.Best, turkish),
+                "2" => MatchSquadReadout.DescribeCondition(detail ? SquadRank.Worst : SquadRank.Best, turkish),
+                "3" => detail ? MatchSquadReadout.DescribeBodyLanguageDetail(turkish)
+                              : MatchSquadReadout.DescribeBodyLanguage(turkish),
+                "4" => detail ? MatchConditionsReadout.DescribeCrowdMood(turkish)
+                              : MatchConditionsReadout.Describe(turkish),
+                "5" => MatchBallLocation.DescribePossession(turkish) + ". " + MatchBallLocation.DescribeThird(turkish),
+                "6" => turkish ? "Bu kısayola maç içinde bir işlev atanmamış." : "Unknown match chord.",
+                "7" => MatchBallLocation.DescribeDistance(turkish),
                 "p" => MatchPlayback.Toggle(),
                 "m" => MatchPlayback.OpenSettings(),
                 _ => "Unknown match chord.",

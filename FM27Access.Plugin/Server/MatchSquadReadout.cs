@@ -26,10 +26,10 @@ namespace FM27Access.Plugin.Server;
 internal static class MatchSquadReadout
 {
     /// <summary>Alt+1: the three best (single tap) or worst (double tap) match ratings among your on-pitch players.</summary>
-    public static string DescribeRatings(SquadRank rank) => Describe(SquadMetric.Rating, rank);
+    public static string DescribeRatings(SquadRank rank, bool turkish = false) => Describe(SquadMetric.Rating, rank, turkish);
 
     /// <summary>Alt+2: the three best (single tap) or worst (double tap) conditions among your on-pitch players.</summary>
-    public static string DescribeCondition(SquadRank rank) => Describe(SquadMetric.Condition, rank);
+    public static string DescribeCondition(SquadRank rank, bool turkish = false) => Describe(SquadMetric.Condition, rank, turkish);
 
     // A broken panel/binding read would otherwise fire the same degrade on every keypress; log a
     // given reason once until a different one appears. The marker is still spoken every call.
@@ -45,26 +45,28 @@ internal static class MatchSquadReadout
     private static string MetricWord(SquadMetric metric) =>
         metric == SquadMetric.Rating ? "ratings" : "condition";
 
-    private static string Describe(SquadMetric metric, SquadRank rank)
+    private static string Describe(SquadMetric metric, SquadRank rank, bool turkish)
     {
         try
         {
-            return MainThreadDispatcher.Invoke(() => Compose(metric, rank));
+            return MainThreadDispatcher.Invoke(() => Compose(metric, rank, turkish));
         }
         catch (Exception ex)
         {
             NoteDegradeOnce($"[MatchSquadReadout] {MetricWord(metric)} read failed: {ex.Message}");
-            return MetricWord(metric) + " " + Speech.Degrade.Unavailable;
+            return turkish ? (metric == SquadMetric.Rating ? "Maç puanları okunamadı." : "Kondisyon okunamadı.")
+                : MetricWord(metric) + " " + Speech.Degrade.Unavailable;
         }
     }
 
-    private static string Compose(SquadMetric metric, SquadRank rank)
+    private static string Compose(SquadMetric metric, SquadRank rank, bool turkish)
     {
         var rows = FindPlayerRows();
         if (rows == null)
         {
             NoteDegradeOnce("[MatchSquadReadout] squad panel (OverviewPrototype PlayersList) not found");
-            return MetricWord(metric) + " " + Speech.Degrade.Unavailable;
+            return turkish ? (metric == SquadMetric.Rating ? "Maç puanları okunamadı." : "Kondisyon okunamadı.")
+                : MetricWord(metric) + " " + Speech.Degrade.Unavailable;
         }
 
         var entries = new List<SquadReadout.Entry>();
@@ -77,11 +79,12 @@ internal static class MatchSquadReadout
             else unreadable++;
         }
 
-        var line = SquadReadout.Compose(entries, metric, rank, unreadable);
+        var line = SquadReadout.Compose(entries, metric, rank, unreadable, turkish);
         if (line == null)
         {
             NoteDegradeOnce($"[MatchSquadReadout] no readable player rows ({unreadable} unreadable)");
-            return MetricWord(metric) + " " + Speech.Degrade.Unavailable;
+            return turkish ? (metric == SquadMetric.Rating ? "Maç puanları okunamadı." : "Kondisyon okunamadı.")
+                : MetricWord(metric) + " " + Speech.Degrade.Unavailable;
         }
         return line;
     }
@@ -98,29 +101,29 @@ internal static class MatchSquadReadout
     /// whose sprite is missing or unmapped counts as unreadable and is spoken as the trailing
     /// gap clause.
     /// </summary>
-    public static string DescribeBodyLanguage()
+    public static string DescribeBodyLanguage(bool turkish = false)
     {
         try
         {
-            return MainThreadDispatcher.Invoke(ComposeBodyLanguage);
+            return MainThreadDispatcher.Invoke(() => ComposeBodyLanguage(turkish));
         }
         catch (Exception ex)
         {
             NoteDegradeOnce($"[MatchSquadReadout] body language read failed: {ex.Message}");
-            return "body language " + Speech.Degrade.Unavailable;
+            return turkish ? "Beden dili okunamadı." : "body language " + Speech.Degrade.Unavailable;
         }
     }
 
     // Canonical band order, best to worst — the tie-break order ComposeBandCounts relies on.
     private static readonly string[] BandWords = { "very positive", "positive", "neutral", "negative", "very negative" };
 
-    private static string ComposeBodyLanguage()
+    private static string ComposeBodyLanguage(bool turkish)
     {
         var rows = FindPlayerRows();
         if (rows == null)
         {
             NoteDegradeOnce("[MatchSquadReadout] squad panel (OverviewPrototype PlayersList) not found");
-            return "body language " + Speech.Degrade.Unavailable;
+            return turkish ? "Beden dili okunamadı." : "body language " + Speech.Degrade.Unavailable;
         }
 
         var counts = new int[BandWords.Length];
@@ -155,11 +158,11 @@ internal static class MatchSquadReadout
         var bandCounts = new List<(string Band, int Count)>(BandWords.Length);
         for (int i = 0; i < BandWords.Length; i++) bandCounts.Add((BandWords[i], counts[i]));
         foreach (var pair in nativeWords) bandCounts.Add((pair.Key, pair.Value));
-        var line = SquadReadout.ComposeBandCounts(bandCounts, unreadable);
+        var line = SquadReadout.ComposeBandCounts(bandCounts, unreadable, turkish);
         if (line == null)
         {
             NoteDegradeOnce($"[MatchSquadReadout] no countable body language ({unreadable} unreadable)");
-            return "body language " + Speech.Degrade.Unavailable;
+            return turkish ? "Beden dili okunamadı." : "body language " + Speech.Degrade.Unavailable;
         }
         return line;
     }
@@ -173,28 +176,28 @@ internal static class MatchSquadReadout
     /// InteractionBodyLanguageString (as the row labels). A row whose band, name, or word cannot
     /// be read counts as unreadable and is spoken as the trailing gap clause.
     /// </summary>
-    public static string DescribeBodyLanguageDetail()
+    public static string DescribeBodyLanguageDetail(bool turkish = false)
     {
         try
         {
-            return MainThreadDispatcher.Invoke(ComposeBodyLanguageDetail);
+            return MainThreadDispatcher.Invoke(() => ComposeBodyLanguageDetail(turkish));
         }
         catch (Exception ex)
         {
             NoteDegradeOnce($"[MatchSquadReadout] body language detail read failed: {ex.Message}");
-            return "body language " + Speech.Degrade.Unavailable;
+            return turkish ? "Beden dili okunamadı." : "body language " + Speech.Degrade.Unavailable;
         }
     }
 
     private const int NeutralBand = 2; // index into BandWords
 
-    private static string ComposeBodyLanguageDetail()
+    private static string ComposeBodyLanguageDetail(bool turkish)
     {
         var rows = FindPlayerRows();
         if (rows == null)
         {
             NoteDegradeOnce("[MatchSquadReadout] squad panel (OverviewPrototype PlayersList) not found");
-            return "body language " + Speech.Degrade.Unavailable;
+            return turkish ? "Beden dili okunamadı." : "body language " + Speech.Degrade.Unavailable;
         }
 
         var nonNeutral = new List<(string Name, string Word)>();
@@ -217,11 +220,11 @@ internal static class MatchSquadReadout
                 unreadable++;
         }
 
-        var line = SquadReadout.ComposeNonNeutral(nonNeutral, neutral, unreadable);
+        var line = SquadReadout.ComposeNonNeutral(nonNeutral, neutral, unreadable, turkish);
         if (line == null)
         {
             NoteDegradeOnce($"[MatchSquadReadout] no countable body language ({unreadable} unreadable)");
-            return "body language " + Speech.Degrade.Unavailable;
+            return turkish ? "Beden dili okunamadı." : "body language " + Speech.Degrade.Unavailable;
         }
         return line;
     }
@@ -502,7 +505,7 @@ internal static class MatchSquadReadout
             : 0;
 
     /// <summary>The squad-row BindingRoot enclosing <paramref name="el"/>, or null.</summary>
-    private static SI.Bindable.BindingRoot FindRowRoot(VisualElement el)
+    internal static SI.Bindable.BindingRoot FindRowRoot(VisualElement el)
     {
         var current = el;
         for (int i = 0; i < 12 && current != null; i++)

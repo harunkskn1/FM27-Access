@@ -26,6 +26,16 @@ public sealed class SurfaceStartupHtmlTests
     }
 
     [Fact]
+    public void WaitingPageReadsSavedThemeBeforeRenderingTheBody()
+    {
+        string html = SurfaceStartupHtml.Build();
+        int savedTheme = html.IndexOf("localStorage.getItem('fm27-companion-theme')", StringComparison.Ordinal);
+        Assert.InRange(savedTheme, 0, html.IndexOf("</head>", StringComparison.Ordinal) - 1);
+        Assert.Contains("html[data-theme=dark]", html);
+        Assert.DoesNotContain("fm-theme-toggle", html);
+    }
+
+    [Fact]
     public void LoadingRetainsTheInheritedCaptionAndRecovery()
     {
         string html=SurfaceStartupHtml.Build();

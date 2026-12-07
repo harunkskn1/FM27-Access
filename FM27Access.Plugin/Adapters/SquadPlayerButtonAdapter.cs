@@ -19,6 +19,9 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
     // (name plus condition/morale detail), so it does not split into primary/secondary.
     protected override bool SplitsLabel => false;
 
+    // FM27's player-card action is nested under a layout wrapper inside the squad row.
+    protected override VisualElement MatchPlayerRow => Server.MatchSquadReadout.FindRowRoot(Element);
+
     // The generic text collectors join every SIText descendant, which otherwise wedges the
     // shirt number and a bare goal/assist count mid-label. Suppress those nodes here so the
     // shirt number is dropped entirely and the goal/assist counts are read separately, with

@@ -61,6 +61,34 @@ internal static class DraftClubControls
         return part != null ? $"{KitCaption(kit)}, {PartCaption(part)}, {action}" : null;
     }
 
+    internal static string PlayerPickLabel(VisualElement element)
+    {
+        if (element.name is not ("" or "DraftPlayerButton" or "draft-player-button" or "CellButton")
+            || (string.IsNullOrEmpty(element.name) || element.name == "CellButton")
+                && !element.ClassListContains("shuffle-draft-draft-tile-action-button")
+                && !element.ClassListContains("shuffle-draft-draft-button-background"))
+            return null;
+
+        bool draftAction = false;
+        for (var current = element; current != null; current = current.hierarchy.parent)
+        {
+            if (current.name is "ReturnPlayerEnabled" or "RemovePlayerEnabled" or "ShortlistButtonSwitch")
+                return null;
+            if (current.name is "DraftPlayerButton" or "draft-player-button"
+                || current.ClassListContains("shuffle-draft-draft-button-background")
+                || current.TryCast<TemplateContainer>()?.templateId == "DraftPlayerButton")
+                draftAction = true;
+
+            var panel = current.TryCast<SI.Bindable.Panel>();
+            if (panel == null) continue;
+            if (!draftAction || panel.PanelID?.name is not ("FantasyDraftClassicDraftPanel" or "ShuffleDraft_PlayerReportPanel"))
+                return null;
+            return Server.DocumentLanguage.IsTurkish(SI.Translation.TranslationManager.CurrentLanguage)
+                ? "Drafta ekle" : "Add to draft";
+        }
+        return null;
+    }
+
     private static bool IsDraftClub(VisualElement element)
     {
         for (var current = element; current != null; current = current.hierarchy.parent)

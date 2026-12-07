@@ -25,7 +25,7 @@ internal class ButtonAdapter : PluginAdapterBase
     public override string GetLabel()
     {
         var name = Element.name;
-        var draftLabel = DraftClubControls.ButtonLabel(Element, name);
+        var draftLabel = DraftActionLabel() ?? DraftClubControls.ButtonLabel(Element, name);
         if (draftLabel != null) return draftLabel;
         if (name == PlayPauseButtonName)
             return PlayPauseLabel();
@@ -386,6 +386,8 @@ internal class ButtonAdapter : PluginAdapterBase
     public override string GetAnnouncement()
     {
         if (IsReadonlyNativeContent) return GetLabel();
+        var draftPick = DraftActionLabel();
+        if (draftPick != null) return draftPick + ", " + Role;
         var texts = new System.Collections.Generic.List<string>();
         CollectTextsTagsLast(texts);
         ApplyContinueAdvancePrefix(texts);
@@ -412,12 +414,14 @@ internal class ButtonAdapter : PluginAdapterBase
     // the full label must override this too.
     protected virtual bool SplitsLabel => MatchPlayerRow == null;
 
-    protected VisualElement MatchPlayerRow =>
+    protected virtual VisualElement MatchPlayerRow =>
         Element.parent?.parent is { name: "BindingRoot_SquadOverviewPlayerBlock" } row ? row : null;
 
     // Both re-collect live rather than caching a split.
     public override string GetPrimaryLabel()
     {
+        var draftPick = DraftActionLabel();
+        if (draftPick != null) return draftPick;
         if (!SplitsLabel) return GetLabel();
         var texts = new System.Collections.Generic.List<string>();
         CollectTextsTagsLast(texts);
@@ -427,7 +431,7 @@ internal class ButtonAdapter : PluginAdapterBase
 
     public override string GetDescription()
     {
-        if (!SplitsLabel) return "";
+        if (!SplitsLabel || DraftActionLabel() != null) return "";
         var texts = new System.Collections.Generic.List<string>();
         CollectTextsTagsLast(texts);
         if (texts.Count <= 1) return "";
@@ -463,7 +467,7 @@ internal class ButtonAdapter : PluginAdapterBase
         var radial = OwnRadialGauge(Element);
         if (radial != null) texts.Add(new RadialGaugeAdapter(radial).GetState());
         MergeColonSeparators(texts);
-        if (MatchPlayerRow != null)
+        if (matchRow != null)
         {
             var player = Server.MatchSquadReadout.RowPlayerName(matchRow);
             if (!string.IsNullOrEmpty(player) && !texts.Exists(text => Speech.TextFilters.CleanForDisplay(text).Contains(player)))
@@ -473,9 +477,18 @@ internal class ButtonAdapter : PluginAdapterBase
                 var morale = SquadPlayerButtonAdapter.ReadMatchMorale(Element, matchRow);
                 if (!string.IsNullOrWhiteSpace(morale) && !texts.Contains(morale))
                     texts.Add(morale);
-                Server.MatchSquadReadout.AppendPlayerDetails(matchRow, texts);
             }
+            Server.MatchSquadReadout.AppendPlayerDetails(matchRow, texts);
         }
+    }
+
+    private string DraftActionLabel()
+    {
+        if (DraftClubControls.PlayerPickLabel(Element) is { } pick) return pick;
+        if (!ElementBridge.IsInPanel(Element, "FantasyDraftHomeScreen")
+            || FindByName(Element, "FantasyDraftHomeScreenJoinDraft") == null
+            || !Server.DocumentLanguage.IsTurkish(SI.Translation.TranslationManager.CurrentLanguage)) return null;
+        return "Çevrimiçi Draft'a Katıl";
     }
 
     private VisualElement NativeActionRoot()

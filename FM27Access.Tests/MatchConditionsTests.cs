@@ -4,6 +4,15 @@ namespace FM27Access.Tests;
 
 public class MatchConditionsTests
 {
+    [Fact]
+    public void TurkishConditionsAndCrowdUseLocalizedPhrases()
+    {
+        Assert.Equal("Seyirci sayısı: 3.189, kapasitenin yüzde 47 kadarı. 341 deplasman taraftarı. eksi 2 derece, çiseleme.",
+            MatchConditions.Compose(3189, 6833, 341, -2f, "Drizzle", turkish: true));
+        Assert.Equal("Ev sahibi tribünü: memnun, deplasman tribünü: yuhalıyor",
+            MatchConditions.ComposeCrowdMood("IdleHappy", "Booing", turkish: true));
+    }
+
     // The reading captured live from the dev driver on 2026-08-06 (a 6,833-seat ground, evening
     // kick-off, drizzle). Pins the whole line against real engine values rather than invented ones.
     [Fact]

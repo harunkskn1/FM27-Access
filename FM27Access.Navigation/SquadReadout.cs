@@ -52,7 +52,7 @@ public static class SquadReadout
     /// possibly-wrong data as correct.
     /// </summary>
     public static string Compose(IReadOnlyList<Entry> entries, SquadMetric metric, SquadRank rank,
-                                 int unreadableCount = 0)
+                                 int unreadableCount = 0, bool turkish = false)
     {
         if (entries == null || entries.Count == 0) return null;
 
@@ -60,10 +60,11 @@ public static class SquadReadout
             ? entries.OrderByDescending(e => e.Value)
             : entries.OrderBy(e => e.Value);
 
-        var clauses = ranked.Take(3).Select(e => e.Name + " " + Speak(e.Value, metric));
-        var line = Lead(metric, rank) + ": " + string.Join(", ", clauses);
+        var clauses = ranked.Take(3).Select(e => e.Name + " " + Speak(e.Value, metric, turkish));
+        var line = Lead(metric, rank, turkish) + ": " + string.Join(", ", clauses);
         if (unreadableCount > 0)
-            line += ", " + unreadableCount + (unreadableCount == 1 ? " player unreadable" : " players unreadable");
+            line += turkish ? $", {unreadableCount} oyuncunun verisi okunamadı"
+                : ", " + unreadableCount + (unreadableCount == 1 ? " player unreadable" : " players unreadable");
         return line;
     }
 
@@ -77,15 +78,17 @@ public static class SquadReadout
     /// ranking readouts.
     /// </summary>
     public static string ComposeBandCounts(IReadOnlyList<(string Band, int Count)> bandCounts,
-                                           int unreadableCount = 0)
+                                           int unreadableCount = 0, bool turkish = false)
     {
         if (bandCounts == null) return null;
         var present = bandCounts.Where(b => b.Count > 0).OrderByDescending(b => b.Count).ToList();
         if (present.Count == 0) return null;
 
-        var line = "body language: " + string.Join(", ", present.Select(b => b.Count + " " + b.Band));
+        var line = (turkish ? "Beden dili: " : "body language: ")
+            + string.Join(", ", present.Select(b => b.Count + " " + (turkish ? TurkishBand(b.Band) : b.Band)));
         if (unreadableCount > 0)
-            line += ", " + unreadableCount + (unreadableCount == 1 ? " player unreadable" : " players unreadable");
+            line += turkish ? $", {unreadableCount} oyuncunun verisi okunamadı"
+                : ", " + unreadableCount + (unreadableCount == 1 ? " player unreadable" : " players unreadable");
         return line;
     }
 
@@ -98,20 +101,29 @@ public static class SquadReadout
     /// (the caller degrades). The unreadable gap clause matches the other squad readouts.
     /// </summary>
     public static string ComposeNonNeutral(IReadOnlyList<(string Name, string Word)> nonNeutral,
-                                           int neutralCount, int unreadableCount = 0)
+                                           int neutralCount, int unreadableCount = 0, bool turkish = false)
     {
         if (nonNeutral == null || (nonNeutral.Count == 0 && neutralCount == 0)) return null;
 
         var line = nonNeutral.Count == 0
-            ? "all players neutral body language"
+            ? (turkish ? "Tüm oyuncuların beden dili nötr" : "all players neutral body language")
             : string.Join(", ", nonNeutral.Select(p => p.Name + " " + p.Word));
         if (unreadableCount > 0)
-            line += ", " + unreadableCount + (unreadableCount == 1 ? " player unreadable" : " players unreadable");
+            line += turkish ? $", {unreadableCount} oyuncunun verisi okunamadı"
+                : ", " + unreadableCount + (unreadableCount == 1 ? " player unreadable" : " players unreadable");
         return line;
     }
 
     /// <summary>The distinguishing lead word pair for one of the four readouts, spoken first.</summary>
-    private static string Lead(SquadMetric metric, SquadRank rank) => (metric, rank) switch
+    private static string Lead(SquadMetric metric, SquadRank rank, bool turkish) => turkish
+        ? (metric, rank) switch
+        {
+            (SquadMetric.Rating, SquadRank.Best) => "En yüksek maç puanları",
+            (SquadMetric.Rating, SquadRank.Worst) => "En düşük maç puanları",
+            (SquadMetric.Condition, SquadRank.Best) => "En iyi kondisyon",
+            _ => "En düşük kondisyon",
+        }
+        : (metric, rank) switch
     {
         (SquadMetric.Rating, SquadRank.Best) => "best rated",
         (SquadMetric.Rating, SquadRank.Worst) => "lowest rated",
@@ -119,7 +131,19 @@ public static class SquadReadout
         _ => "lowest condition",
     };
 
-    private static string Speak(double value, SquadMetric metric) => metric == SquadMetric.Rating
-        ? value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
-        : System.Math.Round(value).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%";
+    private static string TurkishBand(string band) => band switch
+    {
+        "very positive" => "çok olumlu",
+        "positive" => "olumlu",
+        "neutral" => "nötr",
+        "negative" => "olumsuz",
+        "very negative" => "çok olumsuz",
+        _ => band,
+    };
+
+    private static string Speak(double value, SquadMetric metric, bool turkish) => metric == SquadMetric.Rating
+        ? value.ToString("0.0", turkish ? System.Globalization.CultureInfo.GetCultureInfo("tr-TR")
+            : System.Globalization.CultureInfo.InvariantCulture)
+        : turkish ? $"yüzde {System.Math.Round(value)}"
+            : System.Math.Round(value).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%";
 }

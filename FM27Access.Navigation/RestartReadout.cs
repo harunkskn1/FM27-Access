@@ -19,22 +19,24 @@ public static class RestartReadout
     /// The spoken restart name for a dead ball, or null when the caller should keep its geometry phrasing
     /// (an in-play/net ball, or a goal-line exit the event does not agree is a corner or goal kick).
     /// </summary>
-    public static string Label(OutOfPlayKind geom, RestartKind restart, bool forRef)
+    public static string Label(OutOfPlayKind geom, RestartKind restart, bool forRef, bool turkish = false)
     {
         switch (geom)
         {
             case OutOfPlayKind.Touchline:
                 // Certain from geometry; the event only adds the team when it agrees it is a throw-in.
-                return restart == RestartKind.ThrowIn ? Team(forRef, "throw-in") : "throw-in";
+                return restart == RestartKind.ThrowIn ? Team(forRef, "throw-in", "taç", turkish) : (turkish ? "taç" : "throw-in");
             case OutOfPlayKind.GoalLine:
                 // Geometry cannot separate a corner from a goal kick, so only a matching event names it.
-                if (restart == RestartKind.Corner) return Team(forRef, "corner");
-                if (restart == RestartKind.GoalKick) return Team(forRef, "goal kick");
+                if (restart == RestartKind.Corner) return Team(forRef, "corner", "korner", turkish);
+                if (restart == RestartKind.GoalKick) return Team(forRef, "goal kick", "aut", turkish);
                 return null;
             default:
                 return null;   // InPlay or Net (a goal): no restart label
         }
     }
 
-    private static string Team(bool forRef, string restart) => (forRef ? "your " : "opposition ") + restart;
+    private static string Team(bool forRef, string restart, string turkishRestart, bool turkish) =>
+        turkish ? (forRef ? "takımınız için " : "rakip için ") + turkishRestart
+            : (forRef ? "your " : "opposition ") + restart;
 }

@@ -265,28 +265,54 @@ internal static class MatchBallLocation
     /// the ball has left the field this reports the exit instead ("out of play, attacking third right",
     /// "out of play, left of opposition goal", "goal, opposition net").
     /// </summary>
-    public static string DescribeThird() => Describe(r =>
+    public static string DescribeThird(bool turkish = false) => Describe(r =>
     {
-        var outOfPlay = OutOfPlayLocation(r.Ball, r.AttackingUpfield, r.PitchLength, r.PitchWidth);
+        var outOfPlay = OutOfPlayLocation(r.Ball, r.AttackingUpfield, r.PitchLength, r.PitchWidth, turkish);
         if (outOfPlay != null) return outOfPlay;
         var box = Navigation.BallLocation.ClassifyBox(r.Ball.x, r.Ball.z, r.AttackingUpfield, r.PitchLength / 2f);
-        if (box != Navigation.BoxZone.None) return "in " + Navigation.BallLocation.Speak(box);
+        if (box != Navigation.BoxZone.None) return turkish ? box switch
+        {
+            Navigation.BoxZone.OppositionPenaltyArea => "Rakip ceza sahasında",
+            Navigation.BoxZone.OppositionSixYardBox => "Rakip kale alanında",
+            Navigation.BoxZone.OwnPenaltyArea => "Kendi ceza sahamızda",
+            _ => "Kendi kale alanımızda",
+        } : "in " + Navigation.BallLocation.Speak(box);
         var third = Navigation.BallLocation.Classify(r.Ball.z, r.AttackingUpfield, r.PitchLength / 2f);
         var flank = Navigation.BallLocation.ClassifyFlank(r.Ball.x, r.AttackingUpfield, r.PitchWidth / 2f);
-        return Navigation.BallLocation.Speak(third) + " " + Navigation.BallLocation.Speak(flank);
-    });
+        return SpeakZone(third, flank, turkish);
+    }, turkish);
+
+    private static string SpeakZone(Navigation.BallThird third, Navigation.Flank flank, bool turkish)
+    {
+        if (!turkish) return Navigation.BallLocation.Speak(third) + " " + Navigation.BallLocation.Speak(flank);
+        string zone = third switch
+        {
+            Navigation.BallThird.DefendingEnd => "Savunma üçte biri",
+            Navigation.BallThird.MiddleThird => "Orta üçte bir",
+            _ => "Hücum üçte biri",
+        };
+        return zone + ", " + SpeakFlank(flank, turkish);
+    }
+
+    private static string SpeakFlank(Navigation.Flank flank, bool turkish) =>
+        turkish ? flank switch
+        {
+            Navigation.Flank.Left => "sol",
+            Navigation.Flank.Right => "sağ",
+            _ => "merkez",
+        } : Navigation.BallLocation.Speak(flank);
 
     /// <summary>
     /// Alt+7: metres from the ball to the goal the reference team is attacking, prefixed "out of play"
     /// when the ball has left the field.
     /// </summary>
-    public static string DescribeDistance() => Describe(r =>
+    public static string DescribeDistance(bool turkish = false) => Describe(r =>
     {
         int metres = (int)Math.Round(
             Navigation.BallLocation.MetresToAttackingGoal(r.Ball.x, r.Ball.z, r.AttackingUpfield, r.PitchLength / 2f));
-        string phrase = metres + (metres == 1 ? " metre from goal" : " metres from goal");
-        return IsBallOutOfBounds(r.Ball, r.PitchLength, r.PitchWidth) ? "out of play, " + phrase : phrase;
-    });
+        string phrase = turkish ? $"Kaleye {metres} metre" : metres + (metres == 1 ? " metre from goal" : " metres from goal");
+        return IsBallOutOfBounds(r.Ball, r.PitchLength, r.PitchWidth) ? (turkish ? "Top oyun dışında, " : "out of play, ") + phrase : phrase;
+    }, turkish);
 
     /// <summary>
     /// Whether a match engine currently exists — the gate for the companion match chords
@@ -320,22 +346,22 @@ internal static class MatchBallLocation
     /// <see cref="OnBallRadius"/>, else "loose ball, nearest &lt;name&gt;". Player objects only exist while
     /// a highlight/replay renders, so between highlights this degrades to an honest "possession unavailable".
     /// </summary>
-    public static string DescribePossession()
+    public static string DescribePossession(bool turkish = false)
     {
         try
         {
-            return MainThreadDispatcher.Invoke(ComputePossession);
+            return MainThreadDispatcher.Invoke(() => ComputePossession(turkish));
         }
         catch (Exception ex)
         {
             NoteDegradeOnce("[MatchBallLocation] possession read failed: " + ex.Message);
-            return "possession " + Speech.Degrade.Unavailable;
+            return turkish ? "Topa sahip olan oyuncu belirlenemedi." : "possession " + Speech.Degrade.Unavailable;
         }
     }
 
-    private static string ComputePossession()
+    private static string ComputePossession(bool turkish)
     {
-        var s = ReadPossessionSnapshot();
+        var s = ReadPossessionSnapshot(turkish);
         if (s.Gap != null) return s.Gap;
         return s.TeamWord != null ? s.Body + ", " + s.TeamWord : s.Body;
     }
@@ -413,11 +439,11 @@ internal static class MatchBallLocation
         return true;
     }
 
-    private static PossessionSnapshot ReadPossessionSnapshot()
+    private static PossessionSnapshot ReadPossessionSnapshot(bool turkish = false)
     {
         var match = CurrentMatch();
         var ctrl = CurrentController();
-        if (match == null || ctrl == null) return PossessionSnapshot.OfGap("not in a match");
+        if (match == null || ctrl == null) return PossessionSnapshot.OfGap(turkish ? "Maç açık değil" : "not in a match");
 
         var mType = match.GetType();
         _matchPeriod ??= mType.GetProperty("MatchPeriod", AllInstance);
@@ -427,7 +453,7 @@ internal static class MatchBallLocation
         string period = _matchPeriod.GetValue(match).ToString();
         bool hasStarted = (bool)_hasStarted.GetValue(match);
         if (!hasStarted || !IsBallInPlayPeriod(period))
-            return PossessionSnapshot.OfGap("ball position " + Speech.Degrade.Unavailable);
+            return PossessionSnapshot.OfGap(turkish ? "Topun konumu okunamadı" : "ball position " + Speech.Degrade.Unavailable);
 
         int slice = Convert.ToInt32(_timeSlice.GetValue(match));
         int userTeam = Convert.ToInt32(_userTeamId.GetValue(match));
@@ -439,7 +465,7 @@ internal static class MatchBallLocation
         if (_getBallPosition == null)
         {
             NoteDegradeOnce("[MatchBallLocation] GetBallPosition not found for possession read.");
-            return PossessionSnapshot.OfGap("possession " + Speech.Degrade.Unavailable);
+            return PossessionSnapshot.OfGap(turkish ? "Topa sahip olan oyuncu belirlenemedi" : "possession " + Speech.Degrade.Unavailable);
         }
         var ball = (Vector3)_getBallPosition.Invoke(playback, new object[] { slice });
         ReadPitchDimensions(ctrlType, ctrl, out float pitchLength, out float pitchWidth);
@@ -452,7 +478,7 @@ internal static class MatchBallLocation
             // The rendered Player objects exist only during a highlight/replay. Between highlights the
             // per-player positions simply are not there, so we cannot judge possession honestly.
             NoteDegradeOnce("[MatchBallLocation] no on-pitch player objects (between highlights?).");
-            return PossessionSnapshot.OfGap("possession " + Speech.Degrade.Unavailable);
+            return PossessionSnapshot.OfGap(turkish ? "Topa sahip olan oyuncu belirlenemedi" : "possession " + Speech.Degrade.Unavailable);
         }
 
         var pType = players[0].GetType();
@@ -464,7 +490,7 @@ internal static class MatchBallLocation
         {
             NoteDegradeOnce("[MatchBallLocation] player property missing "
                 + $"(Position={_playerPosition != null} TeamID={_playerTeamId != null} BillboardName={_playerName != null} EntityKind={_playerKind != null}).");
-            return PossessionSnapshot.OfGap("possession " + Speech.Degrade.Unavailable);
+            return PossessionSnapshot.OfGap(turkish ? "Topa sahip olan oyuncu belirlenemedi" : "possession " + Speech.Degrade.Unavailable);
         }
 
         // Nearest on-pitch player of each team to the ball. On-pitch = a real Player entity (EntityKind 0,
@@ -484,15 +510,17 @@ internal static class MatchBallLocation
             else if (team == 1) { if (d < dAway) { dAway = d; nameAway = _playerName.GetValue(p)?.ToString(); } }
         }
         if (dHome == float.MaxValue && dAway == float.MaxValue)
-            return PossessionSnapshot.OfGap("possession " + Speech.Degrade.Unavailable);
+            return PossessionSnapshot.OfGap(turkish ? "Topa sahip olan oyuncu belirlenemedi" : "possession " + Speech.Degrade.Unavailable);
 
         bool homeNearer = dHome <= dAway;
         float nearestDist = homeNearer ? dHome : dAway;
-        string nearestName = (homeNearer ? nameHome : nameAway) ?? "unknown player";
+        string unknown = turkish ? "bilinmeyen oyuncu" : "unknown player";
+        string nearestName = (homeNearer ? nameHome : nameAway) ?? unknown;
         int nearestTeam = homeNearer ? 0 : 1;
-        string teamWord = userTeam < 0
-            ? (nearestTeam == 0 ? "home" : "away")
-            : (nearestTeam == userTeam ? "your team" : "opposition");
+        string TeamWord(int team) => userTeam < 0
+            ? (team == 0 ? (turkish ? "ev sahibi" : "home") : (turkish ? "deplasman" : "away"))
+            : (team == userTeam ? (turkish ? "takımınız" : "your team") : (turkish ? "rakip" : "opposition"));
+        string teamWord = TeamWord(nearestTeam);
 
         _lastDegradeReason = null;
         // Out of play: possession is just who is nearest the dead ball (the likely taker). No loose /
@@ -505,9 +533,9 @@ internal static class MatchBallLocation
                 Navigation.BallLocation.ClassifyOutOfPlay(
                     ball.x, ball.z, ball.y, true, pitchLength / 2f, pitchWidth / 2f, OutMargin, GoalHalfWidth, CrossbarHeight),
                 ball.z, pitchLength / 2f);
-            string lead = "out of play";
+            string lead = turkish ? "top oyun dışında" : "out of play";
             if (TryLatestRestart(out var rKind, out bool rForRef))
-                lead = Navigation.RestartReadout.Label(lineKind, rKind, rForRef) ?? "out of play";
+                lead = Navigation.RestartReadout.Label(lineKind, rKind, rForRef, turkish) ?? lead;
             return PossessionSnapshot.OfInfo(lead + ", " + nearestName, teamWord);
         }
         // The cues' confirmed holder outranks this instant's geometry, so the spoken answer names whoever the
@@ -519,9 +547,7 @@ internal static class MatchBallLocation
         if (confirmed)
         {
             nearestName = (holdTeam == 0 ? nameHome : nameAway) ?? nearestName;
-            teamWord = userTeam < 0
-                ? (holdTeam == 0 ? "home" : "away")
-                : (holdTeam == userTeam ? "your team" : "opposition");
+            teamWord = TeamWord(holdTeam);
         }
 
         // Both teams are disputing the ball: a genuine 50-50, or a challenge too close to call. The holder is
@@ -531,14 +557,15 @@ internal static class MatchBallLocation
             bool holderFirst = confirmed ? holdTeam == 0 : homeNearer;
             string first = holderFirst ? nameHome : nameAway;
             string second = holderFirst ? nameAway : nameHome;
-            return PossessionSnapshot.OfInfo("contested, " + (first ?? "unknown player") + " and " + (second ?? "unknown player"));
+            return PossessionSnapshot.OfInfo((turkish ? "top mücadelesi, " : "contested, ") + (first ?? unknown)
+                + (turkish ? " ve " : " and ") + (second ?? unknown));
         }
         if (ball.y > AerialHeight)
             return confirmed
-                ? PossessionSnapshot.OfInfo("ball in the air, " + nearestName, teamWord)
-                : PossessionSnapshot.OfInfo("ball in the air, nearest " + nearestName);
+                ? PossessionSnapshot.OfInfo((turkish ? "top havada, " : "ball in the air, ") + nearestName, teamWord)
+                : PossessionSnapshot.OfInfo((turkish ? "top havada, en yakın oyuncu " : "ball in the air, nearest ") + nearestName);
         if (confirmed || nearestDist <= OnBallRadius) return PossessionSnapshot.OfInfo(nearestName, teamWord);
-        return PossessionSnapshot.OfInfo("loose ball, nearest " + nearestName);
+        return PossessionSnapshot.OfInfo((turkish ? "sahipsiz top, en yakın oyuncu " : "loose ball, nearest ") + nearestName);
     }
 
     /// <summary>The stable token the companion keys its cue sound off, for a given zone.</summary>
@@ -1703,14 +1730,15 @@ internal static class MatchBallLocation
     /// caller project it to a spoken phrase. Returns an honest gap marker ("not in a match",
     /// "ball position &lt;unavailable&gt;") when the state cannot be read.
     /// </summary>
-    private static string Describe(Func<Reading, string> project)
+    private static string Describe(Func<Reading, string> project, bool turkish)
     {
         try
         {
             return MainThreadDispatcher.Invoke(() =>
             {
                 var reading = ReadState(out string gap);
-                return reading.HasValue ? project(reading.Value) : gap;
+                return reading.HasValue ? project(reading.Value) : turkish
+                    ? (gap == "not in a match" ? "Maç açık değil." : "Topun konumu okunamadı.") : gap;
             });
         }
         catch (Exception ex)
@@ -1718,7 +1746,7 @@ internal static class MatchBallLocation
             // A timeout here means the main thread was busy rendering a highlight when the key was
             // pressed. Degrade rather than lie about where the ball is; the player can press again.
             NoteDegradeOnce("[MatchBallLocation] main-thread read failed: " + ex.Message);
-            return "ball position " + Speech.Degrade.Unavailable;
+            return turkish ? "Topun konumu okunamadı." : "ball position " + Speech.Degrade.Unavailable;
         }
     }
 
@@ -1912,7 +1940,7 @@ internal static class MatchBallLocation
     /// &lt;opposition/your&gt; net". The restart is re-read live and only used when it agrees with the line
     /// geometry (via <see cref="Navigation.RestartReadout.Label"/>), so a stale event cannot mislabel.
     /// </summary>
-    private static string OutOfPlayLocation(Vector3 ball, bool attackingUpfield, float pitchLength, float pitchWidth)
+    private static string OutOfPlayLocation(Vector3 ball, bool attackingUpfield, float pitchLength, float pitchWidth, bool turkish)
     {
         float halfLen = pitchLength / 2f, halfWid = pitchWidth / 2f;
         // The audio cues and this spoken readout share one out-of-play classifier so they can never
@@ -1924,8 +1952,8 @@ internal static class MatchBallLocation
 
         // Live restart name (throw-in / corner / goal kick, by team), cross-checked against the line above.
         string restart = TryLatestRestart(out var rKind, out bool rForRef)
-            ? Navigation.RestartReadout.Label(kind, rKind, rForRef)
-            : Navigation.RestartReadout.Label(kind, Navigation.RestartKind.None, false);
+            ? Navigation.RestartReadout.Label(kind, rKind, rForRef, turkish)
+            : Navigation.RestartReadout.Label(kind, Navigation.RestartKind.None, false, turkish);
 
         switch (kind)
         {
@@ -1934,21 +1962,32 @@ internal static class MatchBallLocation
                 var third = Navigation.BallLocation.Classify(ball.z, attackingUpfield, halfLen);
                 var side = Navigation.BallLocation.ClassifyFlank(ball.x, attackingUpfield, halfWid);
                 // Label always names a touchline exit (at least "throw-in").
-                return restart + ", " + Navigation.BallLocation.Speak(third) + " " + Navigation.BallLocation.Speak(side);
+                return restart + ", " + SpeakZone(third, side, turkish);
             }
             case Navigation.OutOfPlayKind.GoalLine:
             case Navigation.OutOfPlayKind.Net:
             {
                 bool oppositionEnd = (attackingUpfield ? ball.z : -ball.z) > 0f;
                 string goal = oppositionEnd ? "opposition" : "your";
-                if (kind == Navigation.OutOfPlayKind.Net) return "goal, " + goal + " net";
+                if (kind == Navigation.OutOfPlayKind.Net)
+                    return turkish ? (oppositionEnd ? "Gol, rakip ağları" : "Gol, kendi ağlarımız") : "goal, " + goal + " net";
                 // Reuse the flank classifier with a virtual width so its centre band is exactly the goal
                 // mouth (+/- the goal half-width): Centre => between the posts, Left/Right => wide of it.
                 var side = Navigation.BallLocation.ClassifyFlank(ball.x, attackingUpfield, 3f * GoalHalfWidth);
                 if (restart != null)
                 {
                     // The event named the restart (corner / goal kick + team); lead with it plus the side.
-                    return side == Navigation.Flank.Centre ? restart : restart + ", " + Navigation.BallLocation.Speak(side);
+                    return side == Navigation.Flank.Centre ? restart : restart + ", " + SpeakFlank(side, turkish);
+                }
+                if (turkish)
+                {
+                    string end = oppositionEnd ? "rakip kalenin" : "kendi kalemizin";
+                    return "Top oyun dışında, " + end + (side switch
+                    {
+                        Navigation.Flank.Left => " solundan",
+                        Navigation.Flank.Right => " sağından",
+                        _ => " üzerinden",
+                    });
                 }
                 if (side == Navigation.Flank.Centre) return "out of play, over the " + goal + " goal";
                 return "out of play, " + Navigation.BallLocation.Speak(side) + " of " + goal + " goal";

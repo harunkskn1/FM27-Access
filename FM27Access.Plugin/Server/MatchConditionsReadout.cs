@@ -46,53 +46,53 @@ internal static class MatchConditionsReadout
     }
 
     /// <summary>Alt+4: attendance, share of capacity, away following, temperature and sky.</summary>
-    internal static string Describe()
+    internal static string Describe(bool turkish = false)
     {
         try
         {
-            return MainThreadDispatcher.Invoke(ComposeConditions);
+            return MainThreadDispatcher.Invoke(() => ComposeConditions(turkish));
         }
         catch (Exception ex)
         {
             NoteDegradeOnce("[MatchConditionsReadout] conditions read failed: " + ex.Message);
-            return "match conditions " + Speech.Degrade.Unavailable;
+            return turkish ? "Maç koşulları okunamadı." : "match conditions " + Speech.Degrade.Unavailable;
         }
     }
 
     /// <summary>Alt+4 double tap: both crowds' moods, home first, in the engine's own vocabulary.</summary>
-    internal static string DescribeCrowdMood()
+    internal static string DescribeCrowdMood(bool turkish = false)
     {
         try
         {
-            return MainThreadDispatcher.Invoke(ComposeCrowdMood);
+            return MainThreadDispatcher.Invoke(() => ComposeCrowdMood(turkish));
         }
         catch (Exception ex)
         {
             NoteDegradeOnce("[MatchConditionsReadout] crowd mood read failed: " + ex.Message);
-            return "crowd mood " + Speech.Degrade.Unavailable;
+            return turkish ? "Tribün tepkisi okunamadı." : "crowd mood " + Speech.Degrade.Unavailable;
         }
     }
 
-    private static string ComposeConditions()
+    private static string ComposeConditions(bool turkish)
     {
-        if (MatchBallLocation.CurrentMatch() == null) return "Not in a match.";
+        if (MatchBallLocation.CurrentMatch() == null) return turkish ? "Maç açık değil." : "Not in a match.";
 
         ReadStadium(out int? attendance, out int? capacity, out int? awayFans);
         ReadWeather(out float? temperature, out string precipitation);
 
-        var line = MatchConditions.Compose(attendance, capacity, awayFans, temperature, precipitation);
+        var line = MatchConditions.Compose(attendance, capacity, awayFans, temperature, precipitation, turkish);
         if (line == null)
         {
             NoteDegradeOnce("[MatchConditionsReadout] no conditions clause was readable");
-            return "match conditions " + Speech.Degrade.Unavailable;
+            return turkish ? "Maç koşulları okunamadı." : "match conditions " + Speech.Degrade.Unavailable;
         }
         return line;
     }
 
-    private static string ComposeCrowdMood()
+    private static string ComposeCrowdMood(bool turkish)
     {
         var match = MatchBallLocation.CurrentMatch();
-        if (match == null) return "Not in a match.";
+        if (match == null) return turkish ? "Maç açık değil." : "Not in a match.";
 
         string home = null, away = null;
         try
@@ -113,11 +113,11 @@ internal static class MatchConditionsReadout
             NoteDegradeOnce("[MatchConditionsReadout] crowd mood frame read failed: " + ex.Message);
         }
 
-        var line = MatchConditions.ComposeCrowdMood(home, away);
+        var line = MatchConditions.ComposeCrowdMood(home, away, turkish);
         if (line == null)
         {
             NoteDegradeOnce("[MatchConditionsReadout] neither crowd mood was readable");
-            return "crowd mood " + Speech.Degrade.Unavailable;
+            return turkish ? "Tribün tepkisi okunamadı." : "crowd mood " + Speech.Degrade.Unavailable;
         }
         return line;
     }

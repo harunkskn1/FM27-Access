@@ -9,7 +9,7 @@ public static class SurfaceStartupHtml
     {
         string heading = message == null ? "Waiting for the game to load" : "FM27 Access";
         string status = WebUtility.HtmlEncode(message ?? "Connected. Waiting for the game to be ready.");
-        return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>FM27 Access</title></head><body>"
+        return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>FM27 Access</title>" + CompanionTheme.Head + "</head><body>"
             + "<main><h1>" + heading + "</h1><p id=\"status\" role=\"status\" aria-live=\"polite\">" + status + "</p></main>"
             + "<script>" + RecoveryScript + "</script></body></html>";
     }

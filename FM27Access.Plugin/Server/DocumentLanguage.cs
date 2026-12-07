@@ -12,6 +12,11 @@ internal static class DocumentLanguage
         CultureTypes.NeutralCultures | CultureTypes.SpecificCultures)
         .Where(c => c.Name.Length != 0).ToArray();
 
+    internal static bool IsTurkish(string? resource) =>
+        resource != null && (resource.Equals("Turkish", StringComparison.OrdinalIgnoreCase)
+            || resource.Equals("tr", StringComparison.OrdinalIgnoreCase)
+            || resource.StartsWith("tr-", StringComparison.OrdinalIgnoreCase));
+
     internal static string FromNative(string? resource)
     {
         if (string.IsNullOrWhiteSpace(resource)) return "und";

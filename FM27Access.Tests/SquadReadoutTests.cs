@@ -7,6 +7,16 @@ public class SquadReadoutTests
     private static SquadReadout.Entry E(string name, double value) => new(name, value);
 
     [Fact]
+    public void TurkishRankingKeepsLiveNamesAndUsesTurkishNumbers()
+    {
+        Assert.Equal("En iyi kondisyon: Mora yüzde 99, Arda yüzde 98, 1 oyuncunun verisi okunamadı",
+            SquadReadout.Compose(new[] { E("Arda", 98), E("Mora", 99) },
+                SquadMetric.Condition, SquadRank.Best, 1, turkish: true));
+        Assert.Equal("En düşük maç puanları: Mora 6,7",
+            SquadReadout.Compose(new[] { E("Mora", 6.7) }, SquadMetric.Rating, SquadRank.Worst, turkish: true));
+    }
+
+    [Fact]
     public void Compose_BestRating_SpeaksTopThreeDescending()
     {
         var entries = new[] { E("Gustave", 6.4), E("Hamilton", 7.4), E("Wilson", 6.9), E("Saputo", 7.1) };

@@ -65,15 +65,13 @@ internal static class HtmlRenderer
         sb.Append("<!doctype html><html lang=\"").Append(DocumentLanguage.FromNative(language))
             .Append("\" data-fm-development=\"").Append(FM27Access.Speech.BuildProfile.DeveloperTools ? "true" : "false")
             .Append("\"><head><meta charset=\"utf-8\"><title>");
-        sb.Append(ServerText.EscapeText(title)).Append("</title>");
+        sb.Append(ServerText.EscapeText(title)).Append("</title>").Append(CompanionTheme.Head);
         // The page is otherwise unstyled (screen-reader first). This only makes the search
         // combobox's listbox legible to sighted QA: a bordered list, no bullets, with the
         // aria-activedescendant option visibly highlighted (the SR path is the attribute itself).
         sb.Append("<style>"
-                + "body{color-scheme:light;background:#fff;color:#111}body[data-theme=dark]{color-scheme:dark;background:#17191c;color:#f1f3f5}"
-                + "body[data-theme=dark] a{color:#8ab4f8}body[data-theme=dark] button,body[data-theme=dark] select,body[data-theme=dark] input,body[data-theme=dark] textarea{background:#292d32;color:#f1f3f5;border-color:#737b84}"
-                + "body[data-theme=dark] [role=treeitem]:focus,body[data-theme=dark] li[role=treeitem]:focus{outline:2px solid #9ec1ff;background:#303b4a;color:#fff}"
-                + "#fm-theme-toggle{position:sticky;top:0;z-index:10;padding:4px 8px}"
+                + "[data-theme=dark] a{color:#8ab4f8}[data-theme=dark] :is(button,select,input,textarea){background:#292d32;color:#f1f3f5;border-color:#737b84}"
+                + "[data-theme=dark] [role=treeitem]:focus{outline:2px solid #9ec1ff;background:#303b4a;color:#fff}"
                 + "ul[role=listbox]{list-style:none;margin:0;padding:0;border:1px solid #888;max-height:20em;overflow:auto}"
                 + "ul[role=listbox] li{padding:2px 6px}li.fm-active{background:#0a3d91;color:#fff}"
                 // The Navigator's browse tree: indented groups, focused item highlighted. Sighted-QA
@@ -82,7 +80,7 @@ internal static class HtmlRenderer
                 + "ul[role=tree] li{padding:1px 4px}"
                 + "li[role=treeitem]:focus{outline:2px solid #0a3d91;background:#dce7f7}"
                 + "button,select{min-height:24px;min-width:24px}</style>");
-        sb.Append("</head><body><button id=\"fm-theme-toggle\" type=\"button\" aria-pressed=\"false\">Dark theme</button>");
+        sb.Append("</head><body>");
         // Companion announcements (on-demand reads, errors) are spoken through the in-game Prism
         // TTS via the /speak endpoint, not an aria-live region, so there is no status line here.
         // Play-by-play live region (announces as it changes). The score/clock line is the

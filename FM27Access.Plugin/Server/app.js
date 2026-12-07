@@ -2052,7 +2052,8 @@ FM.matchchord = {
     var taps = (d === FM.matchchord.lastDigit && now - FM.matchchord.lastTime < FM.matchchord.TAP_MS) ? 2 : 1;
     FM.matchchord.lastDigit = taps === 2 ? null : d; // a triple tap starts a fresh single
     FM.matchchord.lastTime = now;
-    FM.core.command('/matchchord?digit=' + d + '&taps=' + taps, function (t) {
+    var turkish = /^tr(?:-|$)/i.test(document.documentElement.lang);
+    FM.core.command('/matchchord?digit=' + d + '&taps=' + taps + (turkish ? '&lang=tr' : ''), function (t) {
       // 'menubrowser' is a protocol token, not speech: Alt+M outside a match (the server owns
       // the match gate) focuses the title bar's Menu browser tree.
       if (t === 'menubrowser') { FM.navigator.focusMenuTree(); }
@@ -4130,33 +4131,13 @@ FM.navigator = {
 
 // Single keydown listener dispatches to registered handlers; dropdown before nav preserves the
 // old early-return precedence.
-function applyCompanionTheme(dark) {
-  document.body.dataset.theme = dark ? 'dark' : 'light';
-  var button = document.getElementById('fm-theme-toggle');
-  if (button) {
-    button.setAttribute('aria-pressed', dark ? 'true' : 'false');
-    button.textContent = dark ? 'Light theme' : 'Dark theme';
-  }
-}
-
-var companionTheme = 'light';
-try {
-  companionTheme = localStorage.getItem('fm27-companion-theme') === 'dark' ? 'dark' : 'light';
-} catch (_) {}
-applyCompanionTheme(companionTheme === 'dark');
-document.addEventListener('click', function (e) {
-  if (!e.target || e.target.id !== 'fm-theme-toggle') return;
-  companionTheme = companionTheme === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('fm27-companion-theme', companionTheme); } catch (_) {}
-  applyCompanionTheme(companionTheme === 'dark');
-});
-
 document.addEventListener('keydown', function (e) {
   if (e.altKey && e.shiftKey && e.code === 'KeyD' && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
-    companionTheme = companionTheme === 'dark' ? 'light' : 'dark';
+    var root = document.documentElement;
+    var companionTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('fm27-companion-theme', companionTheme); } catch (_) {}
-    applyCompanionTheme(companionTheme === 'dark');
+    root.dataset.theme = companionTheme;
     return;
   }
   // Pressing the modifier of a history chord is not a new cursor choice. Keep

@@ -8,6 +8,13 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.12]
+
+- Show live condition and available match events on the starting lineup's player buttons.
+- Apply the saved Companion theme on the waiting screen and remove the theme button. Alt+Shift+D still switches themes.
+- Speak match readouts in Turkish when Football Manager is set to Turkish.
+- Clarify the Turkish labels for joining an online draft and adding a player to the draft.
+
 ## [0.2.11]
 
 - Read focused match player details through the same live squad bindings as the condition shortcut.
