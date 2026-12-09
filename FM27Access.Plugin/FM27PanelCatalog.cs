@@ -40,7 +40,6 @@ internal static class FM27PanelCatalog
         ["Menu"]=FM27Access.Navigation.InteractivePanelSet.LayerMenu,
         ["MenuTitle"]=FM27Access.Navigation.InteractivePanelSet.LayerMenu,
         ["MenuBody"]=FM27Access.Navigation.InteractivePanelSet.LayerMenu,
-        // FM 27.2 assigns the match overview and shootout body to this native layer.
         ["MenuBodyMatch"]=FM27Access.Navigation.InteractivePanelSet.LayerMenu,
         ["Report"]=FM27Access.Navigation.InteractivePanelSet.LayerReport,
         ["ReportBody"]=FM27Access.Navigation.InteractivePanelSet.LayerReport,

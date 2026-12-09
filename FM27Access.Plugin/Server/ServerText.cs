@@ -301,9 +301,6 @@ internal static class ServerText
                 var site = SiteHeaderTitle(p);
                 if (site != null) return site;
 
-                var selectionTitle = TeamSelectionDialogTitle(p);
-                if (selectionTitle != null) return selectionTitle;
-
                 var t = p.PanelID.Title.GetTranslatedString();
                 if (!string.IsNullOrEmpty(t))
                 {
@@ -505,7 +502,6 @@ internal static class ServerText
         "TransferDebtTooltipCard",
         // The in-match shootout card, whose own title element is the lowercase "title" region.
         "PenaltyShootoutPanel",
-        "MatchSyncingPanel",
         // The Recruitment Focus scout/analyst picker ("Assigned Scout" / "Assigned Analyst",
         // an SIText named "title") — the modal the Assign Scouts / Assign Analysts Edit
         // buttons open over the create/edit focus card.
@@ -549,12 +545,10 @@ internal static class ServerText
             if (squad != null) return squad;
             var site = SiteHeaderTitle(p);
             if (site != null) return site;
-            var selectionTitle = TeamSelectionDialogTitle(p);
-            if (selectionTitle != null) return selectionTitle;
             var title = p.PanelID.Title.GetTranslatedString();
             if (title != null && (title.Contains("male_") || title.Contains("female_"))) return GetTitle(p);
             if (!TitleFromScreen.Contains(p.PanelID.name))
-                return string.IsNullOrEmpty(title)
+                return string.IsNullOrEmpty(p.PanelID.Title.GetTranslatedString())
                     ? NativeDialogTitle(p) ?? SharedMatchToolTitle(p) ?? SharedChartCardTitle(p) : null;
             return OnScreenTitle(p);
         }
@@ -687,18 +681,6 @@ internal static class ServerText
         return string.IsNullOrEmpty(text) ? null : Clean(text);
     }
 
-    private static string TeamSelectionDialogTitle(SI.Bindable.Panel panel)
-    {
-        // Read the title from the actual team-selection confirmation. Its
-        // separately bound description can be a lengthy squad warning.
-        if (panel.PanelID.name is not ("TeamSelectionInfoDialog" or "TeamSelectionErrorDialogScreen"))
-            return null;
-        var title = DialogTitleElement(panel)?.TryCast<TextElement>();
-        if (title == null || !ElementBridge.IsVisibleInHierarchy(title)) return null;
-        var text = Clean(title.text);
-        return string.IsNullOrWhiteSpace(text) ? null : text;
-    }
-
     private static string NativeDialogTitle(VisualElement panel)
     {
         // Shared FM27 notification template: an unnamed caption immediately before
@@ -725,8 +707,6 @@ internal static class ServerText
 
     internal static VisualElement DialogTitleElement(VisualElement panel)
     {
-        if (panel is SI.Bindable.Panel p && p.PanelID.name == "MatchSyncingPanel")
-            return FindDescendantNamed(panel, "title");
         if (panel == null) return null;
         if (FindDescendantNamed(panel, "dialog-description") == null)
             return NativeInputDialogTitleElement(panel);

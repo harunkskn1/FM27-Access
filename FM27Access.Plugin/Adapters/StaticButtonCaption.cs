@@ -220,8 +220,7 @@ internal static class StaticButtonCaption
             // Do not reformat the game's gender/other translation arguments or
             // expose an unformatted template from an unrealized asset branch.
             if (formatted) return string.IsNullOrWhiteSpace(renderedText) ? null : renderedText;
-            var translated = id.GetTranslatedString();
-            return string.IsNullOrWhiteSpace(translated) ? null : translated;
+            return string.IsNullOrWhiteSpace(id.GetTranslatedString()) ? null : id.GetTranslatedString();
         }
         catch (Exception ex)
         {
