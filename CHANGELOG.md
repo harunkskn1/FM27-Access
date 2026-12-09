@@ -8,6 +8,9 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+- Restore keyboard access to the live squad's expand control and read the active player list in narrow match layouts.
+- Use the team selection confirmation's visible title for its heading and arrival announcement.
+
 - Restore Companion startup on Steam Football Manager 27.2.0.
 - Match updated native translation, UI style, average-position and highlight timing APIs.
 - Use native Back and Forward when the game's message history has discarded a replaced Inbox entry.

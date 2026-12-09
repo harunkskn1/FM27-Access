@@ -301,6 +301,9 @@ internal static class ServerText
                 var site = SiteHeaderTitle(p);
                 if (site != null) return site;
 
+                var selectionTitle = TeamSelectionDialogTitle(p);
+                if (selectionTitle != null) return selectionTitle;
+
                 var t = p.PanelID.Title.GetTranslatedString();
                 if (!string.IsNullOrEmpty(t))
                 {
@@ -545,10 +548,12 @@ internal static class ServerText
             if (squad != null) return squad;
             var site = SiteHeaderTitle(p);
             if (site != null) return site;
+            var selectionTitle = TeamSelectionDialogTitle(p);
+            if (selectionTitle != null) return selectionTitle;
             var title = p.PanelID.Title.GetTranslatedString();
             if (title != null && (title.Contains("male_") || title.Contains("female_"))) return GetTitle(p);
             if (!TitleFromScreen.Contains(p.PanelID.name))
-                return string.IsNullOrEmpty(p.PanelID.Title.GetTranslatedString())
+                return string.IsNullOrEmpty(title)
                     ? NativeDialogTitle(p) ?? SharedMatchToolTitle(p) ?? SharedChartCardTitle(p) : null;
             return OnScreenTitle(p);
         }
@@ -679,6 +684,18 @@ internal static class ServerText
             && p.PanelID.name is "DatabaseSelectionCard" or "AddNationsModal")
             text=FindFirstTextElement(panel);
         return string.IsNullOrEmpty(text) ? null : Clean(text);
+    }
+
+    private static string TeamSelectionDialogTitle(SI.Bindable.Panel panel)
+    {
+        // Read the title from the actual team-selection confirmation. Its
+        // separately bound description can be a lengthy squad warning.
+        if (panel.PanelID.name is not ("TeamSelectionInfoDialog" or "TeamSelectionErrorDialogScreen"))
+            return null;
+        var title = DialogTitleElement(panel)?.TryCast<TextElement>();
+        if (title == null || !ElementBridge.IsVisibleInHierarchy(title)) return null;
+        var text = Clean(title.text);
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     private static string NativeDialogTitle(VisualElement panel)

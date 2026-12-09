@@ -213,7 +213,7 @@ internal static class MatchSquadReadout
             if (band < 0 && !IsNamedBodyLanguage(sprite)) { unreadable++; continue; }
             if (band == NeutralBand) { neutral++; continue; }
 
-            var name = ReadPlayerName(row);
+            var name = RowPlayerName(row);
             if (name != null && TryReadRowBodyLanguage(row, out var word))
                 nonNeutral.Add((name, word));
             else
@@ -291,19 +291,27 @@ internal static class MatchSquadReadout
         }
         if (panel == null) return null;
 
-        var list = FindDescendantNamed(panel, "PlayersList");
-        if (list == null) return null;
-
-        var rows = new List<VisualElement>();
-        CollectRows(list, rows);
-        return rows;
+        // FM 27.2 switches between the regular and narrow lists. A mounted
+        // inactive list can still contain recycled rows from the other layout.
+        foreach (string listName in new[] { "PlayersList", "PlayersListSmall" })
+        {
+            foreach (var list in NativeTreeQuery.All<VisualElement>(panel, listName))
+            {
+                if (!ElementBridge.IsVisibleInHierarchy(list)) continue;
+                var rows = new List<VisualElement>();
+                CollectRows(list, rows);
+                if (rows.Count != 0) return rows;
+            }
+        }
+        return null;
     }
 
     private static void CollectRows(VisualElement el, List<VisualElement> rows)
     {
+        if (!ElementBridge.IsVisible(el)) return;
         if (el.name == "BindingRoot_SquadOverviewPlayerBlock")
         {
-            if (ElementBridge.IsVisible(el)) rows.Add(el);
+            rows.Add(el);
             return;
         }
         int count = el.hierarchy.childCount;
@@ -590,7 +598,7 @@ internal static class MatchSquadReadout
         string name = null;
         try
         {
-            name = ReadPlayerName(row);
+            name = RowPlayerName(row);
             var root = row.TryCast<SI.Bindable.BindingRoot>();
             if (name == null || root == null)
             {
