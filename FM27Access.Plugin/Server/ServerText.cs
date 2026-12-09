@@ -505,6 +505,7 @@ internal static class ServerText
         "TransferDebtTooltipCard",
         // The in-match shootout card, whose own title element is the lowercase "title" region.
         "PenaltyShootoutPanel",
+        "MatchSyncingPanel",
         // The Recruitment Focus scout/analyst picker ("Assigned Scout" / "Assigned Analyst",
         // an SIText named "title") — the modal the Assign Scouts / Assign Analysts Edit
         // buttons open over the create/edit focus card.
@@ -724,6 +725,8 @@ internal static class ServerText
 
     internal static VisualElement DialogTitleElement(VisualElement panel)
     {
+        if (panel is SI.Bindable.Panel p && p.PanelID.name == "MatchSyncingPanel")
+            return FindDescendantNamed(panel, "title");
         if (panel == null) return null;
         if (FindDescendantNamed(panel, "dialog-description") == null)
             return NativeInputDialogTitleElement(panel);

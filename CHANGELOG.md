@@ -8,6 +8,8 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+- Restore the live match body, including the starting eleven, on Steam FM 27.2.0. Use the game’s displayed title during match synchronization.
+
 - Restore keyboard access to the live squad's expand control and read the active player list in narrow match layouts.
 - Use the team selection confirmation's visible title for its heading and arrival announcement.
 
