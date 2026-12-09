@@ -409,7 +409,7 @@ internal static class DebugTools
     {
         try
         {
-            return panel.PanelID.Title.TranslatedString ?? panel.PanelID.Title.Text ?? "(untitled)";
+            return panel.PanelID.Title.GetTranslatedString() ?? panel.PanelID.Title.Text ?? "(untitled)";
         }
         catch
         {

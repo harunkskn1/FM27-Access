@@ -31,11 +31,10 @@ internal static class ReplacedMessageHistory
 
     internal sealed class PanelHistorySnapshot
     {
-        internal FM.UI.PanelHistoryNode Node;
         internal uint Panel;
         internal uint Identifier;
         internal PanelHistorySnapshot(FM.UI.PanelHistoryNode node)
-        { Node = node; Panel = node.PanelID; Identifier = node.Identifier; }
+        { Panel = node.PanelID; Identifier = node.Identifier; }
         internal bool Matches(FM.UI.PanelHistoryNode node)
             => node != null && node.PanelID == Panel && node.Identifier == Identifier;
         internal bool Matches(Panel panel)
@@ -175,6 +174,7 @@ internal static class ReplacedMessageHistory
         {
             if (manager.Pointer != e.Manager || e.Index >= nodes.Count
                 || !e.Destination.Matches(nodes[e.Index])
+                || e.SourceIndex >= nodes.Count || !e.Inbox.Matches(nodes[e.SourceIndex])
                 || Prefix(h.Value.Shape, e.Index + 1) != e.Prefix)
                 Entries.Remove(e.Index);
             else if (h.Value.Index > e.Index) e.Steps.LeftForNativeDestination();
@@ -210,6 +210,10 @@ internal static class ReplacedMessageHistory
         int sourceIndex = pending.Index;
         if (reused)
             Speech.Log.Info($"[ReplacedMessageHistory] Native destination reused an earlier slot: {sourceIndex}->{h.Value.Index}, count {pending.Count}->{h.Value.Count}.");
+        // FM 27.2 can replay only a live history index. If the Inbox slot
+        // was replaced or pruned, leave Back/Forward under native control.
+        if (sourceIndex >= nodes.Count || !pending.Inbox.Matches(nodes[sourceIndex]))
+        { Pending = null; return; }
         pending.Index = h.Value.Index;
         pending.Count = h.Value.Count;
         pending.SourceKeys = null;
@@ -330,12 +334,16 @@ internal static class ReplacedMessageHistory
             throw new InvalidOperationException("A native history transition is still opening. Wait for it to finish.");
         if (CallbackRoots.Count >= 8)
             throw new InvalidOperationException("Earlier message transitions have not completed. Restart the game before navigating again.");
+        int index = ReferenceEquals(target, entry.Inbox) ? entry.SourceIndex : entry.Index;
+        var nodes = manager.m_history;
+        if (nodes == null || index < 0 || index >= nodes.Count || !target.Matches(nodes[index]))
+            throw new InvalidOperationException("The requested panel is no longer in native message history.");
         var replay = new Replay { Manager = manager, Target = target,
             PriorIgnore = manager.m_ignoreEvents, Until = Environment.TickCount64 + 5000 };
         replay.Callback = (Panel.TransitionCompleteCallback)(Action<Panel>)(panel => OnTransitionComplete(replay, panel));
         CallbackRoots.Add(replay);
         ActiveReplay = replay;
-        try { manager.m_ignoreEvents = true; manager.OpenPanel(target.Node, replay.Callback); }
+        try { manager.m_ignoreEvents = true; manager.OpenPanel(index, replay.Callback); }
         catch
         {
             ReleaseReplay();

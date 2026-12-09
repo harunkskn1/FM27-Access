@@ -149,7 +149,7 @@ internal static class TeamFormReader
     }
 
     private static string Letter(int id) =>
-        TextFilters.CleanForDisplay(new SI.Translation.TranslationID(id, string.Empty).TranslatedString)?.Trim();
+        TextFilters.CleanForDisplay(new SI.Translation.TranslationID(id, string.Empty).GetTranslatedString())?.Trim();
 
     internal static string ResultLetter(int value)
         => TryLetters(out var letters)

@@ -21,7 +21,7 @@ internal static class LocScanProbe
         for (int id = from; id < to; id++)
         {
             string s;
-            try { s = new SI.Translation.TranslationID(id, string.Empty).TranslatedString; }
+            try { s = new SI.Translation.TranslationID(id, string.Empty).GetTranslatedString(); }
             catch (Exception) { failures++; continue; }
             if (string.IsNullOrEmpty(s)) continue;
             resolved++;

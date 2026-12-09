@@ -595,7 +595,8 @@ internal static class LastMatchCharts
         bool named = true;
         foreach (var point in points)
         {
-            if (point == null || !point.Visible) continue;
+            var marker = point?.VisualElement?.m_element;
+            if (marker == null || !marker.visible || marker.resolvedStyle.display == DisplayStyle.None) continue;
             var record = point.DataRef?.TryCast<SI.Core.Record>();
             if (record == null) return Miss("average positions: player record unavailable");
             var fields = BindingRecords.Fields(record);

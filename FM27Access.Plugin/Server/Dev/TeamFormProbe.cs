@@ -108,8 +108,9 @@ internal static class TeamFormProbe
         var sb = new StringBuilder();
         while (true)
         {
-            var setter = el.TryCast<SI.Bindable.SIStyleSetter>();
-            if (setter?.m_addedClasses != null)foreach(var value in setter.m_addedClasses)sb.Append('[').Append(value).Append(']');
+            var classes = Adapters.StyleSetterClasses.GetApplied(el);
+            if (classes != null)
+                foreach (var value in classes) sb.Append('[').Append(value).Append(']');
             if (el.hierarchy.childCount == 0) break;
             el = el.hierarchy[0];
         }

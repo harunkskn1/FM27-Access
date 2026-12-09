@@ -114,7 +114,7 @@ internal static class TeamInstructions
             }
             foreach (var entry in entries)
             {
-                string name = entry.NameTranslationID.TranslatedString;
+                string name = entry.NameTranslationID.GetTranslatedString();
                 if (string.IsNullOrWhiteSpace(name)) continue;
                 var optionEntries = entry.InstructionOptionEntries;
                 if (optionEntries == null || optionEntries.Length < 2) continue;
@@ -123,7 +123,7 @@ internal static class TeamInstructions
                 {
                     // Cleaned at build time so the JSON attribute payloads embed display-ready
                     // strings and the whole JSON needs only plain HTML escaping.
-                    string opt = ServerText.Clean(o.NameTranslationID.TranslatedString);
+                    string opt = ServerText.Clean(o.NameTranslationID.GetTranslatedString());
                     if (string.IsNullOrWhiteSpace(opt)) { options = null; break; }
                     // A missing description degrades to the bare name - still an honest option.
                     string full = opt;
@@ -132,7 +132,7 @@ internal static class TeamInstructions
                     {
                         foreach (var d in descIds)
                         {
-                            string line = ServerText.Clean(d.TranslatedString);
+                            string line = ServerText.Clean(d.GetTranslatedString());
                             if (!string.IsNullOrWhiteSpace(line)) full += ", " + line;
                         }
                     }
@@ -141,13 +141,13 @@ internal static class TeamInstructions
                     // leaving the browsed option a bare name beside its richly-described peers.
                     if (full == opt)
                     {
-                        string main = ServerText.Clean(o.MainDescriptionTranslationID.TranslatedString);
+                        string main = ServerText.Clean(o.MainDescriptionTranslationID.GetTranslatedString());
                         if (!string.IsNullOrWhiteSpace(main)) full += ", " + main;
                     }
                     // The detail pane text: prose description, then the staff feedback lines,
                     // all sentence-terminated already. Missing pieces just shorten the cell.
                     var detail = new StringBuilder();
-                    AppendDetail(detail, o.MainDescriptionTranslationID.TranslatedString);
+                    AppendDetail(detail, o.MainDescriptionTranslationID.GetTranslatedString());
                     AppendDetailList(detail, o.ProsTranslations);
                     AppendDetailList(detail, o.ConsTranslations);
                     options.Add(new Option
@@ -155,7 +155,7 @@ internal static class TeamInstructions
                         Name = opt,
                         Full = full,
                         Detail = detail.ToString(),
-                        Context = ServerText.Clean(o.FullContextName.TranslatedString),
+                        Context = ServerText.Clean(o.FullContextName.GetTranslatedString()),
                     });
                 }
                 if (options == null) continue;
@@ -226,7 +226,7 @@ internal static class TeamInstructions
     private static void AppendDetailList(StringBuilder sb, SI.Translation.TranslationID[] ids)
     {
         if (ids == null) return;
-        foreach (var id in ids) AppendDetail(sb, id.TranslatedString);
+        foreach (var id in ids) AppendDetail(sb, id.GetTranslatedString());
     }
 
     // --- Walk-time consolidation ---

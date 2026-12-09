@@ -26,7 +26,7 @@ internal static class ContinueButtonLocator
                 var btn = panel.Q<SI.Bindable.SIButton>("continue-button");
                 if (btn != null && ElementBridge.IsVisible(btn))
                 {
-                    var title = Server.ServerText.StripUnresolvedEntityTokens(panel.PanelID.Title.TranslatedString);
+                    var title = Server.ServerText.StripUnresolvedEntityTokens(panel.PanelID.Title.GetTranslatedString());
                     if (string.IsNullOrEmpty(title))
                         title = panel.PanelID.name ?? "unknown panel";
                     var classification = ElementBridge.ClassifyElement(btn, null);

@@ -40,7 +40,7 @@ internal static class SetPieceTakers
     // Runtime translation GameIDs, resolved against the current game language each render.
     internal static string Text(int id)
     {
-        var value = ServerText.Clean(new TranslationID(id, string.Empty).TranslatedString);
+        var value = ServerText.Clean(new TranslationID(id, string.Empty).GetTranslatedString());
         if (!string.IsNullOrWhiteSpace(value)) return value;
         Degrade.Note($"set-piece takers: translation {id} unavailable");
         return Degrade.Unavailable;

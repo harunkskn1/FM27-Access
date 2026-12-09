@@ -560,7 +560,7 @@ internal static class ElementBridge
             if (SI.Bindable.PanelManager.Exists())
             {
                 var panel = SI.Bindable.PanelManager.Instance.GetOpenPanelInHighestLayer();
-                panelTitle = panel?.PanelID.Title.TranslatedString;
+                panelTitle = panel?.PanelID.Title.GetTranslatedString();
             }
         }
         catch (Exception e)

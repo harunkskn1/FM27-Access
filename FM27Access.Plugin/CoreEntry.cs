@@ -267,7 +267,7 @@ public static class CoreEntry
                         for (int j = 0; j < openPanels.Count; j++)
                         {
                             var panel = openPanels[j];
-                            var title = panel.PanelID.Title.TranslatedString;
+                            var title = panel.PanelID.Title.GetTranslatedString();
                             if (string.IsNullOrEmpty(title))
                                 title = panel.PanelID.name ?? $"Layer {i}";
                             result.Add(new OpenPanel(panel, i, title));

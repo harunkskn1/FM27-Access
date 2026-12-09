@@ -773,8 +773,7 @@ internal class ButtonAdapter : PluginAdapterBase
     protected bool IsSelectedBySegmentedStyle()
     {
         var parent = Element.hierarchy.parent;
-        var setter = parent?.TryCast<SI.Bindable.SIStyleSetter>();
-        var classes = setter?.m_addedClasses;
+        var classes = StyleSetterClasses.GetApplied(parent);
         if (classes == null) return false;
         for (int i = 0; i < classes.Count; i++)
         {
