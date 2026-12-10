@@ -301,7 +301,7 @@ internal static class ServerText
                 var site = SiteHeaderTitle(p);
                 if (site != null) return site;
 
-                var t = p.PanelID.Title.TranslatedString;
+                var t = p.PanelID.Title.GetTranslatedString();
                 if (!string.IsNullOrEmpty(t))
                 {
                     // A native PanelID can carry an unexpanded gender token;
@@ -545,10 +545,10 @@ internal static class ServerText
             if (squad != null) return squad;
             var site = SiteHeaderTitle(p);
             if (site != null) return site;
-            var title = p.PanelID.Title.TranslatedString;
+            var title = p.PanelID.Title.GetTranslatedString();
             if (title != null && (title.Contains("male_") || title.Contains("female_"))) return GetTitle(p);
             if (!TitleFromScreen.Contains(p.PanelID.name))
-                return string.IsNullOrEmpty(p.PanelID.Title.TranslatedString)
+                return string.IsNullOrEmpty(p.PanelID.Title.GetTranslatedString())
                     ? NativeDialogTitle(p) ?? SharedMatchToolTitle(p) ?? SharedChartCardTitle(p) : null;
             return OnScreenTitle(p);
         }

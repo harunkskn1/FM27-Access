@@ -180,7 +180,7 @@ internal static class PlayerInstructions
             foreach (var g in groups)
             {
                 string key = g.GroupID.ToString();
-                string label = ServerText.Clean(g.m_groupName.TranslatedString);
+                string label = ServerText.Clean(g.m_groupName.GetTranslatedString());
                 var optionEntries = g.m_playerInstructionOptionEntries;
                 if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(label)) continue;
                 if (optionEntries == null || optionEntries.Length < 2) continue;
@@ -188,7 +188,7 @@ internal static class PlayerInstructions
                 var options = new List<TeamInstructions.Option>(optionEntries.Length);
                 foreach (var o in optionEntries)
                 {
-                    string name = ServerText.Clean(o.InstructionTranslation.TranslatedString);
+                    string name = ServerText.Clean(o.InstructionTranslation.GetTranslatedString());
                     if (string.IsNullOrWhiteSpace(name)) { options = null; break; }
                     string full = name;
                     var descIds = o.DescriptionTranslationIDList;
@@ -196,19 +196,19 @@ internal static class PlayerInstructions
                     {
                         foreach (var d in descIds)
                         {
-                            string line = ServerText.Clean(d.TranslatedString);
+                            string line = ServerText.Clean(d.GetTranslatedString());
                             if (!string.IsNullOrWhiteSpace(line)) full += ", " + line;
                         }
                     }
                     var detail = new StringBuilder();
-                    AppendLine(detail, o.InstructionDescriptionTranslation.TranslatedString);
+                    AppendLine(detail, o.InstructionDescriptionTranslation.GetTranslatedString());
                     AppendLines(detail, o.InstructionProsTranslations);
                     AppendLines(detail, o.InstructionConsTranslations);
                     // The single-sentence main description stands in for a missing short list,
                     // like the paired team-instruction secondaries.
                     if (full == name && detail.Length > 0)
                     {
-                        string main = ServerText.Clean(o.InstructionDescriptionTranslation.TranslatedString);
+                        string main = ServerText.Clean(o.InstructionDescriptionTranslation.GetTranslatedString());
                         if (!string.IsNullOrWhiteSpace(main)) full += ", " + main;
                     }
                     options.Add(new TeamInstructions.Option
@@ -216,7 +216,7 @@ internal static class PlayerInstructions
                         Name = name,
                         Full = full,
                         Detail = detail.ToString(),
-                        Context = ServerText.Clean(o.FullContextName.TranslatedString),
+                        Context = ServerText.Clean(o.FullContextName.GetTranslatedString()),
                     });
                 }
                 if (options != null && !map.ContainsKey(key))
@@ -241,7 +241,7 @@ internal static class PlayerInstructions
     private static void AppendLines(StringBuilder sb, Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<SI.Translation.TranslationID> ids)
     {
         if (ids == null) return;
-        foreach (var id in ids) AppendLine(sb, id.TranslatedString);
+        foreach (var id in ids) AppendLine(sb, id.GetTranslatedString());
     }
 
     /// <summary>

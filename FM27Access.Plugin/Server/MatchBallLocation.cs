@@ -1879,7 +1879,9 @@ internal static class MatchBallLocation
         var match = CurrentMatch();
         if (match == null) return 0;
         var mode = match.GetLiveHighlightModeData();
-        return mode == null ? 0 : checked(4 * mode.MinimumBetweenHighlightLengthSeconds);
+        if (mode == null) return 0;
+        float seconds = mode.MinimumBetweenHighlightLengthSeconds;
+        return float.IsFinite(seconds) && seconds > 0 ? checked((int)Math.Ceiling(4d * seconds)) : 0;
     }
 
     /// <summary>

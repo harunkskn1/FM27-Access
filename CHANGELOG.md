@@ -8,6 +8,10 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.17]
+
+- Restore Steam Football Manager 27.2.0 compatibility for the FM27 Access 0.2.13 baseline.
+
 ## [0.2.13]
 
 - Explain how to open standings and detailed statistics from the competition overview.

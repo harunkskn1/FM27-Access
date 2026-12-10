@@ -335,13 +335,50 @@ internal static class ReplacedMessageHistory
         replay.Callback = (Panel.TransitionCompleteCallback)(Action<Panel>)(panel => OnTransitionComplete(replay, panel));
         CallbackRoots.Add(replay);
         ActiveReplay = replay;
-        try { manager.m_ignoreEvents = true; manager.OpenPanel(target.Node, replay.Callback); }
+        try
+        {
+            manager.m_ignoreEvents = true;
+            OpenSnapshot(entry, target, manager, replay.Callback);
+        }
         catch
         {
             ReleaseReplay();
             throw;
         }
         return replay;
+    }
+
+    private static void OpenSnapshot(Entry entry, PanelHistorySnapshot target,
+        FM.UI.PanelHistoryManager manager, Panel.TransitionCompleteCallback callback)
+    {
+        // FM 27.2 opens a live history index. The composite entry retains its
+        // original Inbox even when the game replaces that slot with the offer.
+        bool inbox = ReferenceEquals(target, entry.Inbox);
+        int index = inbox ? entry.SourceIndex : entry.Index;
+        var nodes = manager.m_history;
+        if (nodes != null && index >= 0 && index < nodes.Count && target.Matches(nodes[index]))
+        {
+            manager.OpenPanel(index, callback);
+            return;
+        }
+
+        var node = target.Node;
+        if (!inbox || node == null || !node.IsValid || node.Name != "PortalMessagesTool")
+            throw new InvalidOperationException("Message history target is no longer available.");
+        if (node.IsOpen())
+        {
+            callback.Invoke(null);
+            return;
+        }
+
+        // Use the same argument-copy and native open sequence as the
+        // index-based API. The retained Inbox is an ordinary panel, not a
+        // dynamic news action. No slot or cursor index has to be modified.
+        var bindings = SI.Core.GameSubsystems.Get<BindingSubsystem>();
+        var key = BindingUtils.CreateUniqueChild(bindings, Bindings.RootKey,
+            Il2CppSystem.MemoryExtensions.AsSpan(node.Name), (Bindings.NodeFlags)0);
+        node.CopyArgumentsTo(bindings, key);
+        node.Open(key, callback);
     }
 
     internal sealed class MoveRequest

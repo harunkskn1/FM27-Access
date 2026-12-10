@@ -156,7 +156,7 @@ internal static class StaticButtonCaption
             }
             var value=collection.QuantiseAndMap(column,(int)number.Value)?.Get();
             if(value==null||!value.GetIl2CppType().Equals(Il2CppInterop.Runtime.Il2CppType.Of<SI.Translation.TranslationID>()))return null;
-            var caption=value.Unbox<SI.Translation.TranslationID>().TranslatedString;
+            var caption=value.Unbox<SI.Translation.TranslationID>().GetTranslatedString();
             return string.IsNullOrWhiteSpace(caption)?null:caption;
         }
         catch(Exception ex)
@@ -220,7 +220,7 @@ internal static class StaticButtonCaption
             // Do not reformat the game's gender/other translation arguments or
             // expose an unformatted template from an unrealized asset branch.
             if (formatted) return string.IsNullOrWhiteSpace(renderedText) ? null : renderedText;
-            return string.IsNullOrWhiteSpace(id.TranslatedString) ? null : id.TranslatedString;
+            return string.IsNullOrWhiteSpace(id.GetTranslatedString()) ? null : id.GetTranslatedString();
         }
         catch (Exception ex)
         {

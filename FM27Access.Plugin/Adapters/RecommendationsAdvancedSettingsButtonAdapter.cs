@@ -24,7 +24,7 @@ internal sealed class RecommendationsAdvancedSettingsButtonAdapter : ButtonAdapt
         try
         {
             var translationId = new SI.Translation.TranslationID(DialogTitleTranslationId, string.Empty);
-            string translated = translationId.TranslatedString;
+            string translated = translationId.GetTranslatedString();
             translated = Speech.TextFilters.CleanForDisplay(translated);
             if (!string.IsNullOrWhiteSpace(translated))
                 return translated;

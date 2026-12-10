@@ -170,7 +170,7 @@ internal static class NativeButtonCommand
             {
                 // Icon-only destination controls carry their name in the
                 // native panel command (including FM27's advice shortcuts).
-                var title=Server.ServerText.StripUnresolvedEntityTokens(target.Title.TranslatedString);
+                var title=Server.ServerText.StripUnresolvedEntityTokens(target.Title.GetTranslatedString());
                 if(!string.IsNullOrWhiteSpace(title))return title;
             }
             var set=context?.TryCast<SetDatastoreValueEventContext>();

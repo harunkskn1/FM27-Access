@@ -112,7 +112,7 @@ internal class StepperAdapter : PluginAdapterBase
             if (!IsButton && typed.CurrentFillMode == SI.Bindable.SIStepper.FillMode.SelectedOnly
                 && value == 0f && min == -1f && max == -1f)
             {
-                var unknown = new SI.Translation.TranslationID(1900, string.Empty).TranslatedString;
+                var unknown = new SI.Translation.TranslationID(1900, string.Empty).GetTranslatedString();
                 return !string.IsNullOrWhiteSpace(unknown) ? unknown
                     : Speech.Degrade.Value("Native unknown-value caption is not ready");
             }

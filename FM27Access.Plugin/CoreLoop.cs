@@ -771,7 +771,7 @@ internal sealed class CoreLoop
             var panelId = panel.PanelID;
             Speech.Log.Info($"[DIAG 0.6] INFO: PanelID obtained. GameID: {panelId.Title.GameID}");
 
-            var title = panelId.Title.TranslatedString;
+            var title = panelId.Title.GetTranslatedString();
             if (!string.IsNullOrEmpty(title))
             {
                 Speech.Log.Info($"[DIAG 0.6] PASS: Panel title = \"{title}\"");

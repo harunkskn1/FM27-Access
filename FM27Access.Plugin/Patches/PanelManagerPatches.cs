@@ -71,7 +71,7 @@ public static class PanelOpenedObserver
             if (panel.panel == null) return;
             var panelID = panel.PanelID;
             var title = panelID.Title;
-            var translatedTitle = title.TranslatedString;
+            var translatedTitle = title.GetTranslatedString();
 
             // This event carries only Panel. Resolve its layer through the
             // common catalog, without a Layer-bearing Harmony trampoline.

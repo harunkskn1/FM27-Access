@@ -85,7 +85,7 @@ internal static class NavigatorIndex
             }
             if (string.IsNullOrWhiteSpace(categoryLabel))
             {
-                try { categoryLabel = pid.Title.TranslatedString; }
+                try { categoryLabel = pid.Title.GetTranslatedString(); }
                 catch (Exception e)
                 {
                     Degrade.Note($"[NavigatorIndex] category title for {categoryName} unreadable: {e.GetType().Name}: {e.Message}");
@@ -130,7 +130,7 @@ internal static class NavigatorIndex
         {
             var info = element.PropertyValue;
             var label = info.TranslationString;
-            if (string.IsNullOrWhiteSpace(label)) label = element.DisplayValue.TranslatedString;
+            if (string.IsNullOrWhiteSpace(label)) label = element.DisplayValue.GetTranslatedString();
             // Object-bound entries (competitions, teams) arrive as inline entity-link tokens;
             // decode to the display segment the game itself renders, then normal display cleaning.
             label = TextFilters.CleanForDisplay(ServerText.DecodeInlineEntityLinks(label));
