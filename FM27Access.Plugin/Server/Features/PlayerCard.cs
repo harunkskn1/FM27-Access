@@ -70,7 +70,7 @@ internal sealed class PlayerMenuHandle : ServerHandles.Handle
     public override bool TryGetDropdownAdapter(out Adapters.DropdownAdapter adapter, out string error)
     {
         adapter = Player.GetChildDropdownAdapter();
-        error = adapter.IsDisabled() ? "That player's menu is currently disabled." : null;
+        error = adapter == null || adapter.IsDisabled() ? "That player's menu is currently unavailable." : null;
         return error == null;
     }
 }

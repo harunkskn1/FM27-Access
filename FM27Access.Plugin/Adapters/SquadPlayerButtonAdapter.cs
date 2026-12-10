@@ -40,7 +40,8 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         if (Server.MatchSquadReadout.TryReadRowBodyLanguage(row, out var word))
             return word;
         var frame = FindByName(element, "Data frame");
-        return frame != null ? ReadMoraleIcon(frame) : null;
+        var label = frame != null ? ReadMoraleIcon(frame) : null;
+        return label ?? Server.MatchSquadReadout.ReadRowMoraleIcon(row);
     }
 
     // Composes ", {morale}, {condition} condition" from the live sprites. The body-language
@@ -231,22 +232,53 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         return null;
     }
 
+    // The row's shortcut button is the player action in the compact, regular
+    // and small FM 27.2 templates. Classify it before the generic button
+    // paths, even while its menu template is still binding.
+    public static bool IsMatchPlayerAction(VisualElement element)
+    {
+        if (!element.ClassListContains("shortcut-fake-button")
+            && !element.ClassListContains("match-squad-overview-compact")
+            && !element.ClassListContains("squad-overview-player-block")
+            && !element.ClassListContains("squad-overview-item"))
+            return false;
+
+        var row = Server.MatchSquadReadout.FindRowRoot(element);
+        return row != null && ElementBridge.IsInPanel(row, "OverviewPrototype");
+    }
+
     private static VisualElement FindPlayerDropdown(VisualElement element)
     {
         var child = FindChildDropdownElement(element);
-        if (child != null)
-            return child;
+        if (child != null) return child;
 
-        // The compact FM 27.2 row separates its player action from the
-        // dropdown. Resolve that row's own named menu, never a sibling row.
-        if (!element.ClassListContains("match-squad-overview-compact"))
-            return null;
         var row = Server.MatchSquadReadout.FindRowRoot(element);
-        if (row == null)
+        if (row == null || !ElementBridge.IsInPanel(row, "OverviewPrototype"))
             return null;
-        var template = FindByName(row, "dropdown-base-no-background-0");
-        var menus = NativeTreeQuery.All<SI.Bindable.SIDropdown>(template);
-        return menus.Count == 1 ? menus[0] : null;
+
+        // The actual menu is a separate descendant of this player row. Its
+        // template instance name varies between layouts; popup submenus are
+        // outside the row, so they must never be selected here.
+        VisualElement menu = null;
+        return TryFindSingleRowDropdown(row, ref menu) ? menu : null;
+    }
+
+    private static bool TryFindSingleRowDropdown(VisualElement root, ref VisualElement menu)
+    {
+        for (int i = 0; i < root.hierarchy.childCount; i++)
+        {
+            var child = root.hierarchy[i];
+            if (child.name == "BindingRoot_SquadOverviewPlayerBlock")
+                continue;
+            if (child.GetIl2CppType().Name == "SIDropdown")
+            {
+                if (menu != null) return false;
+                menu = child;
+                continue;
+            }
+            if (!TryFindSingleRowDropdown(child, ref menu)) return false;
+        }
+        return true;
     }
 
     private static VisualElement FindMoraleImage(VisualElement dataFrame)
@@ -266,12 +298,9 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
     public DropdownAdapter GetChildDropdownAdapter()
     {
         var child = FindPlayerDropdown(Element);
-        if (child != null)
-            return new DropdownAdapter(child);
-        Speech.Log.Error("[SquadPlayerButton] No child SIDropdown found on element that was identified as squad player button.");
-        throw new System.InvalidOperationException("SquadPlayerButton missing child SIDropdown");
+        return child == null ? null : new DropdownAdapter(child);
     }
 
     public static bool IsSquadPlayerButton(VisualElement element)
-        => FindPlayerDropdown(element) != null;
+        => FindChildDropdownElement(element) != null;
 }

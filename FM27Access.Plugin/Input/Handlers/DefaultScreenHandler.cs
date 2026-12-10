@@ -283,7 +283,11 @@ internal class DefaultScreenHandler : IInputHandler
         }
         else if (current is Adapters.SquadPlayerButtonAdapter playerButtonAdapter)
         {
-            _stack.Push(new DropdownHandler(_stack, playerButtonAdapter.GetChildDropdownAdapter()));
+            var menu = playerButtonAdapter.GetChildDropdownAdapter();
+            if (menu != null && !menu.IsDisabled())
+                _stack.Push(new DropdownHandler(_stack, menu));
+            else
+                Speech.SpeechPipeline.SpeakInterrupt("Player menu unavailable.");
         }
         else if (current is Adapters.DropdownAdapter dropdownAdapter)
         {

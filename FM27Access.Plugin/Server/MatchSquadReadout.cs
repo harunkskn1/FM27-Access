@@ -252,6 +252,12 @@ internal static class MatchSquadReadout
         return null;
     }
 
+    internal static string ReadRowMoraleIcon(VisualElement row)
+    {
+        var sprite = ReadRowBandSprite(row);
+        return sprite == null ? null : Adapters.SpriteHelper.TryMoraleLabel(sprite)?.Replace(" morale", "");
+    }
+
     private static int BandIndexFromSprite(string spriteName)
     {
         if (spriteName == null) return -1;
@@ -512,10 +518,12 @@ internal static class MatchSquadReadout
     internal static SI.Bindable.BindingRoot FindRowRoot(VisualElement el)
     {
         var current = el;
-        for (int i = 0; i < 12 && current != null; i++)
+        for (int i = 0; i < 24 && current != null; i++)
         {
             if (current.name == "BindingRoot_SquadOverviewPlayerBlock")
                 return current.TryCast<SI.Bindable.BindingRoot>();
+            if (current.name == "OverviewPrototype")
+                break;
             current = current.hierarchy.parent;
         }
         return null;

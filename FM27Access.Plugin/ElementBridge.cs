@@ -827,6 +827,9 @@ internal static class ElementBridge
 
     private static IAccessibleElement CreateButtonAdapter(VisualElement element)
     {
+        if (SquadPlayerButtonAdapter.IsMatchPlayerAction(element))
+            return new SquadPlayerButtonAdapter(element);
+
         if (element.TryCast<SI.Bindable.SIButton>() is { } meter && !meter.CanSubmit
             && !NativeButtonCommand.HasBoundCommand(element) && ButtonAdapter.OwnRadialGauge(element) != null)
             return new ReadonlyRadialButtonAdapter(element);

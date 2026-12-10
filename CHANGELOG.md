@@ -8,6 +8,10 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.19]
+
+- Restore the player action menu and live details across the in-match squad layouts.
+
 ## [0.2.18]
 
 - Align table headers and totals with the game's data columns in Companion.
