@@ -664,7 +664,7 @@ internal static class MatchSquadReadout
         while (keys.MoveNext())
         {
             var key = keys.Current;
-            if (registry.GetInfo((uint)key).Name == field)
+            if (registry.GetInfo((uint)key)?.Name == field)
                 return player[key];
         }
         return null;
@@ -679,7 +679,7 @@ internal static class MatchSquadReadout
         while (keys.MoveNext() && values.Count < PlayerDetailProperties.Count)
         {
             var key = keys.Current;
-            var name = registry.GetInfo((uint)key).Name;
+            var name = registry.GetInfo((uint)key)?.Name;
             if (!PlayerDetailProperties.Contains(name) || values.ContainsKey(name))
                 continue;
             var value = player[key];

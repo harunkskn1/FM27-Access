@@ -244,8 +244,9 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         var row = Server.MatchSquadReadout.FindRowRoot(element);
         if (row == null)
             return null;
-        var dropdown = FindByName(row, "dropdown-base-no-background-0");
-        return dropdown?.TryCast<SI.Bindable.SIDropdown>();
+        var template = FindByName(row, "dropdown-base-no-background-0");
+        var menus = NativeTreeQuery.All<SI.Bindable.SIDropdown>(template);
+        return menus.Count == 1 ? menus[0] : null;
     }
 
     private static VisualElement FindMoraleImage(VisualElement dataFrame)
