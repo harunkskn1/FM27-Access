@@ -37,9 +37,10 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
 
     internal static string ReadMatchMorale(VisualElement element, VisualElement row)
     {
+        if (Server.MatchSquadReadout.TryReadRowBodyLanguage(row, out var word))
+            return word;
         var frame = FindByName(element, "Data frame");
-        return frame != null ? GetMoraleLabel(row, frame)
-            : Server.MatchSquadReadout.TryReadRowBodyLanguage(row, out var word) ? word : null;
+        return frame != null ? ReadMoraleIcon(frame) : null;
     }
 
     // Composes ", {morale}, {condition} condition" from the live sprites. The body-language
@@ -56,7 +57,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
             return "";
 
         var conditionLabel = GetConditionLabel(dataFrame);
-        var moraleLabel = GetMoraleLabel(Element, dataFrame);
+        var moraleLabel = ReadMatchMorale(Element, Element);
 
         var suffix = "";
         if (moraleLabel != null)
@@ -177,18 +178,11 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         return null;
     }
 
-    private static string GetMoraleLabel(VisualElement element, VisualElement dataFrame)
+    private static string ReadMoraleIcon(VisualElement dataFrame)
     {
         var moraleImage = FindMoraleImage(dataFrame);
         if (moraleImage == null)
             return null;
-
-        // Prefer the game's own detailed word ("Calm", "Composed", "Complacent", ...) from the
-        // row's BodyLanguage binding (per user): the icon collapses it to positive/neutral/
-        // negative, which is what the sprite mapping below yields — kept as the fallback when
-        // the binding is unreadable (truthful, just vaguer).
-        if (Server.MatchSquadReadout.TryReadRowBodyLanguage(element, out var detailed))
-            return detailed;
 
         string spriteName;
         try
@@ -211,9 +205,6 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         Speech.Log.Warn($"[SquadPlayerButton] Unknown morale sprite: \"{spriteName}\"");
         return null;
     }
-
-    private VisualElement FindChildDropdownElement()
-        => FindChildDropdownElement(Element);
 
     private static VisualElement FindChildDropdownElement(VisualElement element)
     {
@@ -240,6 +231,23 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         return null;
     }
 
+    private static VisualElement FindPlayerDropdown(VisualElement element)
+    {
+        var child = FindChildDropdownElement(element);
+        if (child != null)
+            return child;
+
+        // The compact FM 27.2 row separates its player action from the
+        // dropdown. Resolve that row's own named menu, never a sibling row.
+        if (!element.ClassListContains("match-squad-overview-compact"))
+            return null;
+        var row = Server.MatchSquadReadout.FindRowRoot(element);
+        if (row == null)
+            return null;
+        var dropdown = FindByName(row, "dropdown-base-no-background-0");
+        return dropdown?.TryCast<SI.Bindable.SIDropdown>();
+    }
+
     private static VisualElement FindMoraleImage(VisualElement dataFrame)
     {
         for (int i = 0; i < dataFrame.hierarchy.childCount; i++)
@@ -256,7 +264,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
 
     public DropdownAdapter GetChildDropdownAdapter()
     {
-        var child = FindChildDropdownElement();
+        var child = FindPlayerDropdown(Element);
         if (child != null)
             return new DropdownAdapter(child);
         Speech.Log.Error("[SquadPlayerButton] No child SIDropdown found on element that was identified as squad player button.");
@@ -264,5 +272,5 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
     }
 
     public static bool IsSquadPlayerButton(VisualElement element)
-        => FindChildDropdownElement(element) != null;
+        => FindPlayerDropdown(element) != null;
 }

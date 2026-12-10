@@ -9351,11 +9351,15 @@ internal static class ScreenWalker
         var root=FindDescendantNamed(item.Table,"column-footers");
         if(root==null||!ElementBridge.IsVisibleInHierarchy(root))return;
         var cells=new List<List<RenderItem>>();
-        for(int i=0;i<root.hierarchy.childCount;i++)
+        foreach (var cell in item.Context.GetFooterPanes())
         {
-            var cell=root.hierarchy[i];if(!ElementBridge.IsVisible(cell))continue;
-            item.FooterPending|=Contexts.TableContext.ReadBindingReadiness(cell).OptionalContentPending;
-            var parts=new List<RenderItem>();WalkRec(cell,null,parts);cells.Add(parts);
+            var parts = new List<RenderItem>();
+            if (cell != null && ElementBridge.IsVisible(cell))
+            {
+                item.FooterPending |= Contexts.TableContext.ReadBindingReadiness(cell).OptionalContentPending;
+                WalkRec(cell, null, parts);
+            }
+            cells.Add(parts);
         }
         if(cells.Exists(c=>c.Count>0))item.Footer=cells;
     }

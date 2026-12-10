@@ -339,6 +339,10 @@ internal static class MatchSquadReadout
             if (root == null) return;
 
             var values = ReadBindingValues(root, PlayerDetailProperties);
+            // The compact card only mounts the fields it draws. Its other
+            // live events still belong to the same native playerinfo record.
+            if (values.Count < PlayerDetailProperties.Count)
+                ReadMissingPlayerFields(root, values);
             if (values.TryGetValue(ConditionProp, out var raw)
                 && TryParseTrailingDouble(raw, out var condition) && condition is >= 0 and <= 100)
                 label.Add(Math.Round(condition).ToString(CultureInfo.InvariantCulture) + "% condition");
@@ -407,9 +411,9 @@ internal static class MatchSquadReadout
             if (bindings == null || !bindings.TryGetNode(ref rootKey, out var node)) return false;
 
             var blNode = FindNodeNamed(node, "BodyLanguage", 0);
-            if (blNode == null) return false;
-            var blKey = blNode.Key;
-            var dynRef = bindings.Get(ref blKey)?.Get()?.TryCast<SI.Bindable.DynamicReference>();
+            var bodyLanguage = blNode != null ? BindingRecords.ValueOf(blNode) : null;
+            var dynRef = bodyLanguage?.Get()?.TryCast<SI.Bindable.DynamicReference>()
+                ?? ReadPlayerReferenceField(node, "BodyLanguage")?.Get()?.TryCast<SI.Bindable.DynamicReference>();
             if (dynRef == null) return false;
 
             var reg = SI.Bindable.Reference.Core.PropertyIdentifierSet.Instance;
@@ -645,6 +649,45 @@ internal static class MatchSquadReadout
     /// remapper child under a "playerinfo" reference; walking the whole small subtree is simpler
     /// and more template-change-proof than hardcoding that intermediate path.
     /// </summary>
+    private static SI.Bindable.DynamicReference PlayerReference(SI.Bindable.IReadOnlyNode row)
+    {
+        var playerInfo = row == null ? null : BindingRecords.FindNode(row, "playerinfo", 0);
+        return playerInfo == null ? null : BindingRecords.ValueOf(playerInfo)?.Get()?.TryCast<SI.Bindable.DynamicReference>();
+    }
+
+    private static SI.Core.TypedValue ReadPlayerReferenceField(SI.Bindable.IReadOnlyNode row, string field)
+    {
+        var player = PlayerReference(row);
+        if (player == null) return null;
+        var registry = SI.Bindable.Reference.Core.PropertyIdentifierSet.Instance;
+        var keys = player.Keys.GetEnumerator();
+        while (keys.MoveNext())
+        {
+            var key = keys.Current;
+            if (registry.GetInfo((uint)key).Name == field)
+                return player[key];
+        }
+        return null;
+    }
+
+    private static void ReadMissingPlayerFields(SI.Bindable.BindingRoot root, Dictionary<string, string> values)
+    {
+        var player = PlayerReference(BindingRecords.NodeOf(root));
+        if (player == null) return;
+        var registry = SI.Bindable.Reference.Core.PropertyIdentifierSet.Instance;
+        var keys = player.Keys.GetEnumerator();
+        while (keys.MoveNext() && values.Count < PlayerDetailProperties.Count)
+        {
+            var key = keys.Current;
+            var name = registry.GetInfo((uint)key).Name;
+            if (!PlayerDetailProperties.Contains(name) || values.ContainsKey(name))
+                continue;
+            var value = player[key];
+            if (value != null)
+                values.Add(name, value.ToString());
+        }
+    }
+
     private static Dictionary<string, string> ReadBindingValues(SI.Bindable.BindingRoot root, HashSet<string> properties = null)
     {
         var values = new Dictionary<string, string>();

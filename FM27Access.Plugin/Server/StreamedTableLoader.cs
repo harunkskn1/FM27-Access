@@ -112,7 +112,8 @@ internal static class StreamedTableLoader
             var headers = MainThreadDispatcher.Invoke(() => item.Context.GetHeaders());
             bool same = headers.Count == item.Headers.Count;
             for (int i = 0; same && i < headers.Count; i++)
-                same = string.Equals(headers[i].Text, item.Headers[i].Text, StringComparison.Ordinal);
+                same = string.Equals(headers[i].ColumnId, item.Headers[i].ColumnId, StringComparison.Ordinal)
+                    && string.Equals(headers[i].Text, item.Headers[i].Text, StringComparison.Ordinal);
             if (same)
             {
                 item.Headers = headers;

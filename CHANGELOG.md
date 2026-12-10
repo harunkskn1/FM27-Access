@@ -8,6 +8,11 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.18]
+
+- Align table headers and totals with the game's data columns in Companion.
+- Restore player menus and live player details in the compact match squad.
+
 ## [0.2.17]
 
 - Restore Steam Football Manager 27.2.0 compatibility for the FM27 Access 0.2.13 baseline.

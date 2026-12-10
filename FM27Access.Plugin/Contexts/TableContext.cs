@@ -174,7 +174,7 @@ internal sealed class TableContext : IContainerContext
         return false;
     }
 
-    private static int FindHeaderPaneIndex(VisualElement descendant, VisualElement headerPanes)
+    private int FindHeaderPaneIndex(VisualElement descendant, VisualElement headerPanes)
     {
         var headerPtr = headerPanes.Pointer;
         var current = descendant;
@@ -183,10 +183,10 @@ internal sealed class TableContext : IContainerContext
             var parent = current.hierarchy.parent;
             if (parent != null && parent.Pointer == headerPtr)
             {
-                int count = parent.hierarchy.childCount;
-                for (int i = 0; i < count; i++)
+                var columns = NativeColumns();
+                for (int i = 0; columns != null && i < columns.Count; i++)
                 {
-                    if (parent.hierarchy[i].Pointer == current.Pointer)
+                    if (columns[i]?.HeaderPane?.Pointer == current.Pointer)
                         return i;
                 }
                 return -1;
@@ -206,12 +206,13 @@ internal sealed class TableContext : IContainerContext
         }
 
         int step = direction == NavigationDirection.Right ? 1 : -1;
-        int paneCount = headerPanes.hierarchy.childCount;
+        var columns = NativeColumns();
+        int paneCount = columns?.Count ?? 0;
 
         for (int next = paneIndex + step; next >= 0 && next < paneCount; next += step)
         {
-            var pane = headerPanes.hierarchy[next];
-            if (!ElementBridge.IsVisible(pane))
+            var pane = columns[next]?.HeaderPane;
+            if (pane == null || !ElementBridge.IsVisible(pane))
                 continue;
             var stop = TreeWalker.FindFirstStopInContainer(pane, _cache);
             if (stop != null)
@@ -337,10 +338,10 @@ internal sealed class TableContext : IContainerContext
 
         if (targetIndex < 0)
         {
-            var headerPanes = GetColumnHeaders();
-            if (headerPanes != null && headerPanes.hierarchy.childCount > colIndex)
+            var columns = NativeColumns();
+            var pane = columns != null && colIndex < columns.Count ? columns[colIndex]?.HeaderPane : null;
+            if (pane != null && ElementBridge.IsVisible(pane))
             {
-                var pane = headerPanes.hierarchy[colIndex];
                 var stop = TreeWalker.FindFirstStopInContainer(pane, _cache);
                 if (stop != null)
                     return stop;
@@ -1293,23 +1294,18 @@ internal sealed class TableContext : IContainerContext
         };
     }
 
-    /// <summary>
-    /// Visible column header texts, index-aligned with row cell columns.
-    /// </summary>
-    public List<string> GetHeaderTexts()
+    // Row cells are created in the table model's column order. FM 27.2
+    // can order the header/footer visual children independently of that model.
+    private Il2CppSystem.Collections.Generic.List<SI.Bindable.StreamedTable.Column> NativeColumns()
+        => _container.Cast<SI.Bindable.StreamedTable>().m_columns;
+
+    internal List<VisualElement> GetFooterPanes()
     {
-        var result = new List<string>();
-        var headerPanes = GetColumnHeaders();
-        if (headerPanes == null) return result;
-        int paneCount = headerPanes.hierarchy.childCount;
-        for (int i = 0; i < paneCount; i++)
-        {
-            var pane = headerPanes.hierarchy[i];
-            if (!ElementBridge.IsVisible(pane)) continue;
-            var stop = TreeWalker.FindFirstStopInContainer(pane, _cache);
-            result.Add(stop != null ? stop.GetAnnouncement() : "");
-        }
-        return result;
+        var panes = new List<VisualElement>();
+        var columns = NativeColumns();
+        for (int i = 0; columns != null && i < columns.Count; i++)
+            panes.Add(columns[i]?.FooterPane);
+        return panes;
     }
 
     // A native icon/value command inside a real table can be named by its own
@@ -1323,8 +1319,8 @@ internal sealed class TableContext : IContainerContext
             var cache = new ClassificationCache();
             var context = new TableContext(ancestor, cache);
             var (_, row) = context.FindVirtualisedItemInfo(element);
-            var headers = context.GetColumnHeaders();
-            if (row == null || headers == null || ColumnChildCount(row) != headers.hierarchy.childCount)
+            var columns = context.NativeColumns();
+            if (row == null || columns == null || ColumnChildCount(row) != columns.Count)
                 return null;
             int column = 0;
             for (int i = 0; i < row.hierarchy.childCount; i++)
@@ -1333,8 +1329,8 @@ internal sealed class TableContext : IContainerContext
                 if (!IsColumnCell(cell)) continue;
                 if (cell.Pointer == element.Pointer || TreeWalker.IsDescendantOf(element, cell))
                 {
-                    var pane = headers.hierarchy[column];
-                    if (!ElementBridge.IsVisible(pane)) return null;
+                    var pane = columns[column]?.HeaderPane;
+                    if (pane == null || !ElementBridge.IsVisible(pane)) return null;
                     var stop = TreeWalker.FindFirstStopInContainer(pane, cache);
                     var label = stop == null ? null : DisplayText.Of(stop);
                     return string.IsNullOrWhiteSpace(label) || label == "column header" ? null : label;
@@ -1354,14 +1350,13 @@ internal sealed class TableContext : IContainerContext
     public List<TableHeader> GetHeaders()
     {
         var result = new List<TableHeader>();
-        var headerPanes = GetColumnHeaders();
-        if (headerPanes == null) return result;
-        int paneCount = headerPanes.hierarchy.childCount;
-        for (int i = 0; i < paneCount; i++)
+        var columns = NativeColumns();
+        for (int i = 0; columns != null && i < columns.Count; i++)
         {
-            var pane = headerPanes.hierarchy[i];
-            if (!ElementBridge.IsVisible(pane)) continue;
-            var stop = TreeWalker.FindFirstStopInContainer(pane, _cache);
+            var column = columns[i];
+            var pane = column?.HeaderPane;
+            var stop = pane != null && ElementBridge.IsVisible(pane)
+                ? TreeWalker.FindFirstStopInContainer(pane, _cache) : null;
             // "column header" is a label-role in DisplayText, so this yields the bare column name
             // ("Age"), not the speech string "Age, column header"; the <th> conveys the role.
             var text = stop != null ? DisplayText.Of(stop) : "";
@@ -1369,7 +1364,7 @@ internal sealed class TableContext : IContainerContext
             // role word. That is not a column name and it is not a usable sort handle either:
             // render the <th> empty rather than showing "column header" as if it were the title.
             bool unnamed = string.Equals(text, "column header", StringComparison.OrdinalIgnoreCase);
-            var header = new TableHeader { Text = unnamed ? "" : text };
+            var header = new TableHeader { ColumnId = column?.ColumnID, Text = unnamed ? "" : text };
             // A column-header button classifies as ColumnHeaderAdapter (any Button under the
             // "column-headers" panes); that is exactly the sortable handle and its live state.
             if (!unnamed && stop is ColumnHeaderAdapter cha)
@@ -1745,6 +1740,7 @@ internal struct TableCellElement
 // the render.
 internal struct TableHeader
 {
+    public string ColumnId;
     public string Text;
     public UnityEngine.UIElements.VisualElement HeaderButton;
     public string SortState;
