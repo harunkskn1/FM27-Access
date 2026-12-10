@@ -5126,11 +5126,7 @@ FMES.addEventListener('commentary', function (e) {
   // handled before the fast-forward gate so stale fast-forward state cannot retain the final line.
   if (e.data === '__fm_commentary_clear__') { n.textContent = ''; return; }
   if (FM.ff.active) { return; }
-  // Append a complete entry so assistive technology receives an addition per event.
-  var entry = document.createElement('p');
-  entry.textContent = e.data;
-  n.appendChild(entry);
-  if (n.childElementCount > 20) { n.removeChild(n.firstElementChild); }
+  n.textContent = e.data;
 });
 FMES.addEventListener('score', function (e) {
   var n = document.getElementById('fmscore');

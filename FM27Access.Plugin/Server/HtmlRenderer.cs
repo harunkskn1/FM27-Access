@@ -86,7 +86,7 @@ internal static class HtmlRenderer
         // Play-by-play live region (announces as it changes). The score/clock line is the
         // separate #fmscore stop, rendered in the body where the scorebar sits so the user
         // finds it in context; the SSE 'score' event keeps that element ticking by id.
-        sb.Append("<div id=\"fmlive\" role=\"log\" aria-live=\"polite\" aria-atomic=\"false\" aria-relevant=\"additions\"></div>");
+        sb.Append("<p id=\"fmlive\" aria-live=\"polite\"></p>");
         sb.Append("<div id=\"fmroot\">").Append(body).Append("</div>");
 
         // Idiomorph first so the global exists before app.js's refresh patches the page with
