@@ -6,6 +6,11 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 and the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 Version 0.1.0 is the first public release.
 
+## 0.2.22
+
+- Improve Companion focus and current session announcements in native training selectors, including the game's responsibility dialog.
+- Use full training dates, Turkish calendar controls and impact headings, and expose session details as headings and tables.
+
 ## [Unreleased]
 
 ## [0.2.21]

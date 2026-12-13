@@ -161,7 +161,8 @@ internal static class HtmlRenderer
     // player's discoverable exit, the same /history?dir=back as Alt+[). index keeps the heading id
     // unique across the page (a stable idiomorph anchor across refreshes). Runs on the main thread
     // under the panel's own profile: registers handles and reads non-table stops live as it emits.
-    internal static void RenderSection(StringBuilder sb, string title, List<ScreenWalker.RenderItem> items, int index, int headingLevel, bool showBack, bool isLoading = false)
+    internal static void RenderSection(StringBuilder sb, string title, List<ScreenWalker.RenderItem> items, int index, int headingLevel, bool showBack, bool isLoading = false,
+        string panelName = null, bool trainingPicker = false)
     {
         // During matches the page-top score already owns h1. The generic
         // navigation panel must not introduce a second primary heading (seen
@@ -222,9 +223,48 @@ internal static class HtmlRenderer
         if (items.Count == 0 && !isLoading)
             sb.Append("<p>No navigable content in this panel.</p>");
 
+        bool training = panelName?.Contains("Training", StringComparison.OrdinalIgnoreCase) == true
+            || items.Exists(item => item is ScreenWalker.CalendarItem { Training: true });
+        bool turkishTraining = training && ScreenWalker.TrainingCulture().TwoLetterISOLanguageName == "tr";
+        bool pickerHeadingPending = trainingPicker;
         for (int i = 0; i < items.Count; i++)
         {
             if (ReferenceEquals(items[i], nativeTitle)) continue;
+            if (pickerHeadingPending && items[i] is ScreenWalker.RadioGroupItem)
+            {
+                sb.Append("<h2 tabindex=\"-1\" data-fm-training-options>")
+                  .Append(turkishTraining ? "Antrenman programı seçin" : "Choose a training programme")
+                  .Append("</h2>");
+                pickerHeadingPending = false;
+            }
+            if (turkishTraining && items[i] is ScreenWalker.StopItem trainingStop)
+            {
+                string label = ServerText.Label(trainingStop.Element);
+                var localized = TrainingText(label);
+                if (localized != label && trainingStop.Element is Adapters.ButtonAdapter or Adapters.DropdownAdapter)
+                {
+                    RenderNode(sb, trainingStop.Element, labelOverride: localized);
+                    continue;
+                }
+                if (trainingStop.Element is Adapters.TextAdapter
+                    && label is "Seans Hakkında" or "Özellik Odakları" or "Taktik Anlayışı" or "Seans Etkileri")
+                {
+                    RenderNode(sb, trainingStop.Element, headingTag: "h3");
+                    continue;
+                }
+            }
+            if (turkishTraining && items[i] is ScreenWalker.SyntheticTableItem table)
+            {
+                if (table.Provisional) sb.Append(ProvisionalComment);
+                AppendStringGrid(sb, Array.ConvertAll(table.Headers, TrainingText), table.Rows, table.RowHeader, table.RowActions);
+                continue;
+            }
+            if (turkishTraining && items[i] is ScreenWalker.HeadingItem trainingHeading)
+            {
+                RenderHeadingItem(sb, new ScreenWalker.HeadingItem
+                    { Text = TrainingText(trainingHeading.Text), Level = trainingHeading.Level });
+                continue;
+            }
             // A native full-screen card can repeat the panel title as its
             // very first heading (Mensagens / MENSAGENS). The stable section
             // heading already identifies that same content. Keep distinct card
@@ -235,6 +275,28 @@ internal static class HtmlRenderer
                 continue;
             RenderItem(sb, items[i]);
         }
+    }
+
+    private static string TrainingText(string text)
+    {
+        string translated = text switch
+        {
+            "Close" => "Kapat", "Back" => "Geri", "Prev" => "Önceki ay",
+            "Next" => "Sonraki ay", "Forward" => "İleri",
+            "Impact" => "Etki", "Negative" => "Olumsuz", "Positive" => "Olumlu",
+            "Effect" => "Sonuç", "Projected Impact" => "Beklenen Etki",
+            "Roles and training" => "Roller ve antrenman",
+            _ => text,
+        };
+        if (translated != text || string.IsNullOrEmpty(text)) return translated;
+
+        var english = System.Globalization.CultureInfo.GetCultureInfo("en");
+        for (int day = 0; day < 7; day++)
+            if (text == english.DateTimeFormat.GetDayName((DayOfWeek)day))
+                return ScreenWalker.TrainingCulture().DateTimeFormat.GetDayName((DayOfWeek)day);
+        return DateTime.TryParseExact(text, "MMMM yyyy", english,
+            System.Globalization.DateTimeStyles.None, out var month)
+            ? month.ToString("MMMM yyyy", ScreenWalker.TrainingCulture()) : text;
     }
 
     // True when a section's items are a cascading context menu — every item a MenuDataEntryAdapter
@@ -695,15 +757,17 @@ internal static class HtmlRenderer
                         && ScreenWalker.OpensTrainingPicker(session.BackingElement, "TrainingSessionSelectCard"))
                     {
                         string weekday = culture.DateTimeFormat.GetDayName((DayOfWeek)((col + 1) % 7));
-                        string date = day.TrainingDate?.ToString("d MMMM yyyy", culture) ?? day.DateText;
-                        string context = turkish ? $"{date}, {weekday}, {i + 1}. seans"
-                            : $"{date}, {weekday}, session {i + 1}";
+                        string date = day.TrainingDate?.ToString("d MMMM dddd", culture) ?? $"{day.DateText} {weekday}";
+                        string context = turkish ? $"{date}, {i + 1}. seans"
+                            : $"{date}, session {i + 1}";
                         RenderTrainingChoice(events, session, context, turkish ? "Antrenman seçiniz" : "Select training");
                     }
                     else RenderCalendarEvent(events, ev);
                 }
 
-                sw.Days[col] = new CalendarScheduleHtml.ScheduleDay(day.DateText, day.State, events.ToString());
+                string dayLabel = day.TrainingDate?.ToString("d MMMM dddd", culture)
+                    ?? (turkish ? TrainingText(day.DateText) : day.DateText);
+                sw.Days[col] = new CalendarScheduleHtml.ScheduleDay(dayLabel, day.State, events.ToString());
             }
 
             // The week's training schedule, rendered through the normal node path so it keeps its
@@ -730,7 +794,9 @@ internal static class HtmlRenderer
 
             weeks.Add(sw);
         }
-        sb.Append(CalendarScheduleHtml.Build(weeks, cal.WeekdayLabels));
+        var weekdays = turkish
+            ? Array.ConvertAll(CalendarScheduleHtml.Weekdays, TrainingText) : cal.WeekdayLabels;
+        sb.Append(CalendarScheduleHtml.Build(weeks, weekdays));
     }
 
     // The native picker is a dialog with categories and explicit confirmation.
@@ -745,7 +811,8 @@ internal static class HtmlRenderer
         sb.Append("<p><span hidden id=\"").Append(id).Append("-label\">")
             .Append(ServerText.EscapeText(context)).Append("</span><button type=\"button\" role=\"combobox\" id=\"")
             .Append(id).Append("\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-labelledby=\"")
-            .Append(id).Append("-label ").Append(id).Append('"');
+            .Append(id).Append("-label ").Append(id).Append("-value\" data-fm-training-choice=\"")
+            .Append(ServerText.Escape(context)).Append('"');
         if (disabled) sb.Append(" disabled");
         else
         {
@@ -753,7 +820,8 @@ internal static class HtmlRenderer
                 .Append(" onkeydown=\"if(event.key==='ArrowDown' &amp;&amp; !event.ctrlKey &amp;&amp; !event.shiftKey &amp;&amp; !event.metaKey){event.preventDefault();event.stopPropagation();this.click();}\"");
             if (button.HasContextMenu) sb.Append(" data-fm-training-menu");
         }
-        sb.Append('>').Append(ServerText.EscapeText(value)).Append("</button></p>");
+        sb.Append("><span id=\"").Append(id).Append("-value\">")
+            .Append(ServerText.EscapeText(value)).Append("</span></button></p>");
     }
 
     // The create-schedule editor's week: one row per weekday, the day as the row header, then the
@@ -772,15 +840,17 @@ internal static class HtmlRenderer
 
     private static void RenderScheduleWeek(StringBuilder sb, ScreenWalker.ScheduleWeekItem week)
     {
-        sb.Append("<h3>").Append(ScheduleWeekHeading).Append("</h3>");
-        sb.Append("<table><thead><tr><th scope=\"col\">Day</th>");
+        bool turkish = ScreenWalker.TrainingCulture().TwoLetterISOLanguageName == "tr";
+        sb.Append("<h3>").Append(turkish ? "Antrenman Haftası" : ScheduleWeekHeading).Append("</h3>");
+        sb.Append("<table><thead><tr><th scope=\"col\">")
+          .Append(turkish ? "Gün" : "Day").Append("</th>");
         foreach (var header in week.Headers)
             sb.Append("<th scope=\"col\">").Append(ServerText.Escape(header)).Append("</th>");
         sb.Append("</tr></thead><tbody>");
 
         foreach (var row in week.Rows)
         {
-            sb.Append("<tr><th scope=\"row\">").Append(ServerText.Escape(row.DayName)).Append("</th>");
+            sb.Append("<tr><th scope=\"row\">").Append(ServerText.Escape(turkish ? TrainingText(row.DayName) : row.DayName)).Append("</th>");
             foreach (var session in row.Sessions)
             {
                 sb.Append("<td>");

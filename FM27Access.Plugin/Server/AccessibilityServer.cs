@@ -1212,8 +1212,8 @@ internal static class AccessibilityServer
             // and non-covering panels must not trap focus or hide their peers.
             bool covering = sections.Count == 1 && isOverlay && !isLoading;
             if (covering && !nativeDialogOnly) level = 1;
-            if (covering && (panelName is "TrainingSessionSelectCard" or "TrainingScheduleSelectCard"))
-                nativeDialogOnly = true;
+            bool trainingPicker = covering && (panelName is "TrainingSessionSelectCard" or "TrainingScheduleSelectCard");
+            if (trainingPicker) nativeDialogOnly = true;
             if (nativeDialogOnly || covering)
             {
                 // Keep the native overlay's focus/return identity without an
@@ -1222,10 +1222,12 @@ internal static class AccessibilityServer
                 sb.Append("<div ");
                 if (nativeDialogOnly) sb.Append("role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"fmsec").Append(index).Append("-h\" data-fm-native-dialog=\"");
                 else sb.Append("data-fm-overlay-title=\"fmsec").Append(index).Append("-h\" data-fm-native-overlay=\"");
-                sb.Append(ServerText.Escape(ServerText.ScreenToken(panel))).Append("\">");
+                sb.Append(ServerText.Escape(ServerText.ScreenToken(panel))).Append('"');
+                if (trainingPicker) sb.Append(" data-fm-training-picker");
+                sb.Append('>');
             }
             if(isLoading)sb.Append("<div data-fm-native-loading>");
-            HtmlRenderer.RenderSection(sb, secTitle, items, index, level, showBack, isLoading);
+            HtmlRenderer.RenderSection(sb, secTitle, items, index, level, showBack, isLoading, panelName, trainingPicker);
             if(isLoading)sb.Append("</div>");
             if (nativeDialogOnly || covering) sb.Append("</div>");
             index++;

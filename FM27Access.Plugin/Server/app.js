@@ -767,7 +767,8 @@ FM.core = {
       FM.core.rememberActionFocus(targetId);
     }
     if (targetId) { FM.core.rememberRow(document.getElementById(targetId)); }
-    FM.dialog.rememberOrigin();
+    var opener = targetId && document.getElementById(targetId);
+    FM.dialog.rememberOrigin(opener && opener.hasAttribute('data-fm-training-choice') ? targetId : null);
     return FM.core.requestText(u).then(function (t) { result(t); return t; }).catch(function (err) {
       if (failed) { failed(err, owner === FM.core.screenIdentity(FMTOKEN)); }
       // Query strings can contain personal form values; diagnostics need only
@@ -1797,7 +1798,9 @@ FM.dialog = {
   identity: function (surface) { return surface && (surface.getAttribute('data-fm-native-dialog') || surface.getAttribute('data-fm-native-overlay')); },
   rememberOrigin: function (id) {
     id = id || (document.activeElement && document.activeElement.id);
-    FM.dialog.actionOrigin = id ? { origin: id, base: FM.core.screenIdentity(FMTOKEN) } : null;
+    var control = id && document.getElementById(id);
+    FM.dialog.actionOrigin = id ? { origin: id, base: FM.core.screenIdentity(FMTOKEN),
+      trainingChoice: control && control.getAttribute('data-fm-training-choice') } : null;
   },
   beforeRefresh: function (html, focused, nextToken) {
     var current = FM.dialog.current(), next = null;
@@ -1814,7 +1817,7 @@ FM.dialog = {
       // Closing a confirmation over a card returns to the card's own action,
       // rather than skipping all the way to the page that opened that card.
       var leaving = stack[known + 1];
-      FM.dialog.returning = { origin: leaving.origin, base: leaving.base };
+      FM.dialog.returning = { origin: leaving.origin, base: leaving.base, trainingChoice: leaving.trainingChoice };
       stack.length = known + 1; FM.dialog.state = stack[known]; FM.dialog.pending = null;
     } else if (key && known < 0 && (!current || key !== FM.dialog.identity(current))) {
       // Native validation can replace the form with a genuine loading panel
@@ -1822,13 +1825,13 @@ FM.dialog = {
       // rather than remembering the intervening progress screen/body.
       var prior = FM.dialog.actionOrigin;
       FM.dialog.state = { key: key, origin: prior ? prior.origin : focused || FM.core.pos[FM.core.screenIdentity(FMTOKEN)],
-        base: prior ? prior.base : FM.core.screenIdentity(FMTOKEN) };
+        base: prior ? prior.base : FM.core.screenIdentity(FMTOKEN), trainingChoice: prior && prior.trainingChoice };
       FM.dialog.pending = key; FM.dialog.returning = null;
       stack.push(FM.dialog.state);
     } else if (!key && stack.length) {
       var parent = FM.core.screenIdentity(nextToken), source = stack[stack.length - 1];
       for (var j = stack.length - 1; j >= 0; j--) { if (stack[j].base === parent) { source = stack[j]; break; } }
-      FM.dialog.returning = { origin: source.origin, base: source.base };
+      FM.dialog.returning = { origin: source.origin, base: source.base, trainingChoice: source.trainingChoice };
       stack.length = 0;
       FM.dialog.state = null; FM.dialog.pending = null;
     }
@@ -1841,13 +1844,21 @@ FM.dialog = {
     if (dialog && (!FM.dialog.state || FM.dialog.pending === FM.dialog.identity(dialog))) {
       if(!FM.dialog.state){FM.dialog.state={key:FM.dialog.identity(dialog)};FM.dialog.stack.push(FM.dialog.state);}
       FM.dialog.pending = null;
-      var title = document.getElementById(dialog.getAttribute('aria-labelledby') || dialog.getAttribute('data-fm-overlay-title')) || dialog;
+      var title = dialog.querySelector('[data-fm-training-options]')
+        || document.getElementById(dialog.getAttribute('aria-labelledby') || dialog.getAttribute('data-fm-overlay-title')) || dialog;
       title.setAttribute('tabindex', '-1'); title.focus(); return;
     }
     if (document.querySelector('[data-fm-native-loading]')) { return; }
     var returning = FM.dialog.returning; FM.dialog.returning = null;
     if (returning) {
       var origin = returning.base === FM.core.screenIdentity(FMTOKEN) && returning.origin && document.getElementById(returning.origin);
+      if (returning.trainingChoice && returning.base === FM.core.screenIdentity(FMTOKEN)
+          && (!origin || origin.getAttribute('data-fm-training-choice') !== returning.trainingChoice)) {
+        var choices = Array.from(document.querySelectorAll('[data-fm-training-choice]')).filter(function (choice) {
+          return choice.getAttribute('data-fm-training-choice') === returning.trainingChoice;
+        });
+        origin = choices.length === 1 ? choices[0] : null;
+      }
       if (origin && origin.getAttribute('role') === 'treeitem') {
         // The authoritative tree arrives collapsed. Its original filter/shape
         // must be restored before this intentional modal return can focus it.

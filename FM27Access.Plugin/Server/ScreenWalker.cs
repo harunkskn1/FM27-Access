@@ -7730,6 +7730,9 @@ internal static class ScreenWalker
         }
 
         bool training = IsTrainingCalendar(weeksContainer)
+            || ElementBridge.IsInPanel(weeksContainer, "TrainingSessionSelectCard")
+            || ElementBridge.IsInPanel(weeksContainer, "TrainingScheduleSelectCard")
+            || ElementBridge.IsInPanel(weeksContainer, "CreateTrainingScheduleTool")
             || weeks.Exists(week => week.FocusContainer != null
                 && NativeTreeQuery.All<SI.Bindable.SIButton>(week.FocusContainer)
                     .Exists(button => OpensTrainingPicker(button, "TrainingScheduleSelectCard")));
@@ -7754,7 +7757,16 @@ internal static class ScreenWalker
                     weeksContainer.GetIl2CppType().Name == "Calendar"); }
                 catch (Exception ex) { Log.Warn($"[AccessibilityServer] Calendar day build failed, skipping cell: {ex.Message}"); }
                 var day = row.Days[col];
-                if (day != null && month is DateTime first)
+                if (day != null && training)
+                {
+                    CalendarCommandIdentity.ReadWithDate(dayCell, out _, out var gameDate);
+                    if (gameDate is { } bound)
+                    {
+                        var nativeDate = FM.GamePlugin.GameDate.ToDateTime(bound);
+                        day.TrainingDate = new DateTime(nativeDate.Year, nativeDate.Month, nativeDate.Day);
+                    }
+                }
+                if (day != null && day.TrainingDate == null && month is DateTime first)
                 {
                     int offset = ((int)first.DayOfWeek + 6) % 7;
                     var date = first.AddDays(weekIndex * 7 + col - offset);

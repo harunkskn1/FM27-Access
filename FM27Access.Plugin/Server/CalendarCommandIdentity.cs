@@ -15,8 +15,13 @@ internal static class CalendarCommandIdentity
     internal static string Read(VisualElement element) => ReadWithReference(element, out _);
 
     internal static string ReadWithReference(VisualElement element, out SI.Core.Record weekdayReference)
+        => ReadWithDate(element, out weekdayReference, out _);
+
+    internal static string ReadWithDate(VisualElement element, out SI.Core.Record weekdayReference,
+        out FM.GamePlugin.GameDate? gameDate)
     {
         weekdayReference = null;
+        gameDate = null;
         VisualElement cell = null;
         bool prefix = false;
         for (var up = element; up != null; up = up.parent)
@@ -32,7 +37,7 @@ internal static class CalendarCommandIdentity
             // trigger still owns the bound week; option commands must retain
             // that same identity rather than borrow the next popup's week.
             var owner = FilterPopupSurface.OwnerOf(element);
-            return owner == null ? null : ReadWithReference(owner, out weekdayReference);
+            return owner == null ? null : ReadWithDate(owner, out weekdayReference, out gameDate);
         }
         for (var up = cell.parent; up != null; up = up.parent)
         {
@@ -90,8 +95,9 @@ internal static class CalendarCommandIdentity
             }
             if (native.GetIl2CppType().FullName != "FM.GamePlugin.GameDate")
                 throw new System.InvalidOperationException("The native calendar record has an unsupported date type.");
+            gameDate = native.Unbox<FM.GamePlugin.GameDate>();
             return (prefix ? "calendar-week:" : "calendar-day:")
-                + native.Unbox<FM.GamePlugin.GameDate>().m_packedDate.ToString(CultureInfo.InvariantCulture);
+                + gameDate.Value.m_packedDate.ToString(CultureInfo.InvariantCulture);
         }
         return Pending;
     }
