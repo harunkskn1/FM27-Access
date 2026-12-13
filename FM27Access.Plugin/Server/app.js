@@ -2326,10 +2326,10 @@ FM.contextmenu = {
   // the nearest ancestor of the event target (a right-click), whichever carries aria-haspopup="menu".
   owner: function (e) {
     var ae = document.activeElement;
-    if (ae && ae.id && ae.getAttribute && ae.getAttribute('aria-haspopup') === 'menu') { return ae; }
+    if (ae && ae.id && ae.getAttribute && (ae.getAttribute('aria-haspopup') === 'menu' || ae.hasAttribute('data-fm-training-menu'))) { return ae; }
     var t = e.target;
     while (t && t.getAttribute) {
-      if (t.id && t.getAttribute('aria-haspopup') === 'menu') { return t; }
+      if (t.id && (t.getAttribute('aria-haspopup') === 'menu' || t.hasAttribute('data-fm-training-menu'))) { return t; }
       t = t.parentNode;
     }
     return null;

@@ -675,6 +675,8 @@ internal static class HtmlRenderer
     private static void RenderCalendar(StringBuilder sb, ScreenWalker.CalendarItem cal)
     {
         var weeks = new List<CalendarScheduleHtml.ScheduleWeek>(cal.Weeks.Count);
+        var culture = cal.Training ? ScreenWalker.TrainingCulture() : null;
+        bool turkish = culture?.TwoLetterISOLanguageName == "tr";
         foreach (var week in cal.Weeks)
         {
             var sw = new CalendarScheduleHtml.ScheduleWeek();
@@ -686,8 +688,20 @@ internal static class HtmlRenderer
                     sb.Append(ProvisionalComment);
 
                 var events = new StringBuilder();
-                foreach (var ev in day.Events)
-                    RenderCalendarEvent(events, ev);
+                for (int i = 0; i < day.Events.Count; i++)
+                {
+                    var ev = day.Events[i];
+                    if (cal.Training && ev is ScreenWalker.StopItem { Element: Adapters.CalendarEventAdapter session }
+                        && ScreenWalker.OpensTrainingPicker(session.BackingElement, "TrainingSessionSelectCard"))
+                    {
+                        string weekday = culture.DateTimeFormat.GetDayName((DayOfWeek)((col + 1) % 7));
+                        string date = day.TrainingDate?.ToString("d MMMM yyyy", culture) ?? day.DateText;
+                        string context = turkish ? $"{date}, {weekday}, {i + 1}. seans"
+                            : $"{date}, {weekday}, session {i + 1}";
+                        RenderTrainingChoice(events, session, context, turkish ? "Antrenman seçiniz" : "Select training");
+                    }
+                    else RenderCalendarEvent(events, ev);
+                }
 
                 sw.Days[col] = new CalendarScheduleHtml.ScheduleDay(day.DateText, day.State, events.ToString());
             }
@@ -698,7 +712,18 @@ internal static class HtmlRenderer
             {
                 var focus = new StringBuilder();
                 if (week.FocusItems != null)
-                    foreach (var item in week.FocusItems) RenderItem(focus, item);
+                    foreach (var item in week.FocusItems)
+                    {
+                        if (cal.Training && item is ScreenWalker.StopItem { Element: Adapters.ButtonAdapter button }
+                            && ScreenWalker.OpensTrainingPicker(button.BackingElement, "TrainingScheduleSelectCard"))
+                        {
+                            string date = week.Days[0]?.TrainingDate?.ToString("d MMMM yyyy", culture)
+                                ?? week.Days[0]?.DateText;
+                            string context = turkish ? $"Haftalık taktik odağı, {date}" : $"Weekly tactical focus, {date}";
+                            RenderTrainingChoice(focus, button, context, turkish ? "Odak seçiniz" : "Select focus");
+                        }
+                        else RenderItem(focus, item);
+                    }
                 else RenderItem(focus, week.Focus);
                 sw.FocusHtml = focus.ToString();
             }
@@ -706,6 +731,29 @@ internal static class HtmlRenderer
             weeks.Add(sw);
         }
         sb.Append(CalendarScheduleHtml.Build(weeks, cal.WeekdayLabels));
+    }
+
+    // The native picker is a dialog with categories and explicit confirmation.
+    private static void RenderTrainingChoice(StringBuilder sb, Adapters.ButtonAdapter button, string context, string placeholder)
+    {
+        bool disabled = ServerText.IsDisabled(button);
+        string id = disabled ? LiveValues.RegisterReadOnly(button)
+            : ServerHandles.Register(new ServerHandles.StopHandle { El = button }, button);
+        string value = ServerText.Clean(button.GetLabel());
+        if (string.IsNullOrWhiteSpace(value) || value == Adapters.ButtonAdapter.UnlabeledIconButton)
+            value = placeholder;
+        sb.Append("<p><span hidden id=\"").Append(id).Append("-label\">")
+            .Append(ServerText.EscapeText(context)).Append("</span><button type=\"button\" role=\"combobox\" id=\"")
+            .Append(id).Append("\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-labelledby=\"")
+            .Append(id).Append("-label ").Append(id).Append('"');
+        if (disabled) sb.Append(" disabled");
+        else
+        {
+            sb.Append(" onclick=\"act('").Append(id).Append("')\"")
+                .Append(" onkeydown=\"if(event.key==='ArrowDown' &amp;&amp; !event.ctrlKey &amp;&amp; !event.shiftKey &amp;&amp; !event.metaKey){event.preventDefault();event.stopPropagation();this.click();}\"");
+            if (button.HasContextMenu) sb.Append(" data-fm-training-menu");
+        }
+        sb.Append('>').Append(ServerText.EscapeText(value)).Append("</button></p>");
     }
 
     // The create-schedule editor's week: one row per weekday, the day as the row header, then the

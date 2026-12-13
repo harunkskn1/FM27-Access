@@ -7729,11 +7729,22 @@ internal static class ScreenWalker
             return;
         }
 
-        bool training = IsTrainingCalendar(weeksContainer);
+        bool training = IsTrainingCalendar(weeksContainer)
+            || weeks.Exists(week => week.FocusContainer != null
+                && NativeTreeQuery.All<SI.Bindable.SIButton>(week.FocusContainer)
+                    .Exists(button => OpensTrainingPicker(button, "TrainingScheduleSelectCard")));
+        var culture = training ? TrainingCulture() : null;
+        DateTime? month = null;
+        for (int i = items.Count - 1; training && i >= 0; i--)
+            if (items[i] is StopItem { Element: Adapters.DropdownAdapter dropdown }
+                && DateTime.TryParseExact(ServerText.Clean(dropdown.GetLabel()), "MMMM yyyy",
+                    culture, System.Globalization.DateTimeStyles.None, out var date))
+            { month = date; break; }
 
         var rows = new List<CalendarWeekRow>(weeks.Count);
-        foreach (var week in weeks)
+        for (int weekIndex = 0; weekIndex < weeks.Count; weekIndex++)
         {
+            var week = weeks[weekIndex];
             var row = new CalendarWeekRow();
             for (int col = 0; col < 7; col++)
             {
@@ -7742,6 +7753,14 @@ internal static class ScreenWalker
                 try { row.Days[col] = BuildCalendarDay(dayCell, col, training,
                     weeksContainer.GetIl2CppType().Name == "Calendar"); }
                 catch (Exception ex) { Log.Warn($"[AccessibilityServer] Calendar day build failed, skipping cell: {ex.Message}"); }
+                var day = row.Days[col];
+                if (day != null && month is DateTime first)
+                {
+                    int offset = ((int)first.DayOfWeek + 6) % 7;
+                    var date = first.AddDays(weekIndex * 7 + col - offset);
+                    if (int.TryParse(day.DateText.Trim().Split(' ')[0], out int number) && number == date.Day)
+                        day.TrainingDate = date;
+                }
             }
             if (week.FocusCard != null)
             {
@@ -7757,8 +7776,33 @@ internal static class ScreenWalker
             }
             rows.Add(row);
         }
-        items.Add(new CalendarItem { Weeks = rows,
+        items.Add(new CalendarItem { Weeks = rows, Training = training,
             WeekdayLabels = Contexts.CalendarTree.ReadWeekdayLabels(weeksContainer) });
+    }
+
+    internal static bool OpensTrainingPicker(VisualElement element, string panelName)
+    {
+        var events = element.TryCast<SI.Bindable.SIButton>()?.Events;
+        for (int i = 0; events != null && i < events.Count; i++)
+        {
+            var evt = events[i];
+            var open = evt?.TryCast<SI.Bindable.Events.OpenPanelEventContext>();
+            if (open == null && evt?.TryCast<FM.UI.OpenPanelOrPanelEventContext>() is { } conditional)
+                open = conditional.m_bindingValue
+                    ? conditional.m_panelWhenTrueEventContext : conditional.m_panelWhenFalseEventContext;
+            var reference = open?.m_asset;
+            var panel = reference?.Asset?.TryCast<SI.Bindable.PanelID>()
+                ?? reference?.LoadAssetAsync().WaitForCompletion();
+            if (panel?.name == panelName) return true;
+        }
+        return false;
+    }
+
+    internal static System.Globalization.CultureInfo TrainingCulture()
+    {
+        var language = DocumentLanguage.FromNative(SI.Translation.TranslationManager.CurrentLanguage);
+        return language == "und" ? System.Globalization.CultureInfo.InvariantCulture
+            : System.Globalization.CultureInfo.GetCultureInfo(language);
     }
 
     // The calendar consolidation knows its container, so it tests the Training tab once per calendar
@@ -9498,6 +9542,7 @@ internal static class ScreenWalker
     // is calendar padding. See HtmlRenderer.RenderCalendar / CalendarScheduleHtml.
     internal sealed class CalendarItem : RenderItem
     {
+        public bool Training;
         public List<CalendarWeekRow> Weeks;
         public string[] WeekdayLabels;
     }
@@ -9535,6 +9580,7 @@ internal static class ScreenWalker
     // simulated"/""), and its events as walked render items (rendered into the cell, kept clickable).
     internal sealed class CalendarDayCell
     {
+        public DateTime? TrainingDate;
         public string DateText;
         public string State;
         public List<RenderItem> Events;

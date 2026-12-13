@@ -8,6 +8,10 @@ Version 0.1.0 is the first public release.
 
 ## [Unreleased]
 
+## [0.2.21]
+
+- Expose training sessions and weekly focus as keyboard-operated selections with their native game dialogs.
+
 ## [0.2.20]
 
 - Show only the latest play-by-play line in the Companion live region.

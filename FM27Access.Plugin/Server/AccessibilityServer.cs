@@ -1212,6 +1212,8 @@ internal static class AccessibilityServer
             // and non-covering panels must not trap focus or hide their peers.
             bool covering = sections.Count == 1 && isOverlay && !isLoading;
             if (covering && !nativeDialogOnly) level = 1;
+            if (covering && (panelName is "TrainingSessionSelectCard" or "TrainingScheduleSelectCard"))
+                nativeDialogOnly = true;
             if (nativeDialogOnly || covering)
             {
                 // Keep the native overlay's focus/return identity without an
