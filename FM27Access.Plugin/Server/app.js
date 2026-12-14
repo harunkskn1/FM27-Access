@@ -868,6 +868,7 @@ FM.core = {
     var history = document.getElementById(id);
     var messageClose = history && history.hasAttribute('data-fm-message-view-id') ? FM.msgview.beginClose() : null;
     if (FM.conversation) { FM.conversation.begin(history); }
+    if (history && history.closest('[data-fm-training-confirm]') && !FM.training.canConfirm()) { return; }
     if (document.querySelector('table[data-takers]')) { return FM.takers.panelAct(id); }
     var send = function () {
       FM.core.rememberNativeAction(id);
@@ -1823,7 +1824,8 @@ FM.dialog = {
       // Native validation can replace the form with a genuine loading panel
       // before its answer dialog appears. Retain the command's actual origin,
       // rather than remembering the intervening progress screen/body.
-      var prior = FM.dialog.actionOrigin;
+      var prior = next.hasAttribute('data-fm-training-picker') && FM.training.opening
+        ? FM.training.opening.origin : FM.dialog.actionOrigin;
       FM.dialog.state = { key: key, origin: prior ? prior.origin : focused || FM.core.pos[FM.core.screenIdentity(FMTOKEN)],
         base: prior ? prior.base : FM.core.screenIdentity(FMTOKEN), trainingChoice: prior && prior.trainingChoice };
       FM.dialog.pending = key; FM.dialog.returning = null;
@@ -1891,6 +1893,106 @@ FM.dialog = {
   },
 };
 FM.core.onRefresh(FM.dialog.afterRefresh);
+
+// Training pickers use the game's category and session radios. After each
+// command, read their native state back before accepting a confirmation.
+FM.training = {
+  opening: null,
+  selecting: null,
+  message: function (turkish, english) {
+    FM.core.say(/^tr(?:-|$)/i.test(document.documentElement.lang) ? turkish : english);
+  },
+  reread: function (isPending, complete, attempts) {
+    if (!isPending() || complete()) { return; }
+    if (attempts === 0) { return; }
+    FM.core.refresh(attempts === 8, true);
+    setTimeout(function () { FM.training.reread(isPending, complete, attempts - 1); }, 125);
+  },
+  open: function (control) {
+    if (control.disabled || FM.training.opening) { return; }
+    FM.dialog.rememberOrigin(control.id);
+    var pending = { origin: FM.dialog.actionOrigin };
+    FM.training.opening = pending;
+    FM.core.act(control.id).then(function (reply) {
+      if (!reply || !/^Activated /.test(reply)) { FM.training.opening = null; return; }
+      FM.training.reread(function () { return FM.training.opening === pending; }, function () {
+        return !!document.querySelector('[data-fm-training-picker]');
+      }, 8);
+      setTimeout(function () {
+        if (FM.training.opening === pending) {
+          FM.training.opening = null;
+        }
+      }, 1300);
+    });
+  },
+  select: function (control) {
+    var group = control.closest('[data-fm-training-group]');
+    if (!group || !control.checked) { return; }
+    if (FM.training.selecting) {
+      group.querySelectorAll('input[type=radio]').forEach(function (radio) {
+        radio.checked = radio.hasAttribute('checked');
+      });
+      return;
+    }
+    var pending = { id: control.id, owner: FM.dialog.identity(FM.dialog.current()),
+      category: group.getAttribute('data-fm-training-group') === 'category' };
+    FM.training.selecting = pending;
+    FM.core.actradio(control.id).then(function (reply) {
+      if (!/^Activated /.test(reply || '')) {
+        if (FM.training.selecting === pending) FM.training.selecting = null;
+        return;
+      }
+      FM.training.reread(function () { return FM.training.selecting === pending; }, function () {
+        return !FM.training.selecting;
+      }, 8);
+      setTimeout(function () {
+        if (FM.training.selecting !== pending) return;
+        FM.training.selecting = null;
+        FM.training.message('Seçim oyun tarafından doğrulanamadı.', 'The game did not confirm the selection.');
+      }, 1300);
+    });
+  },
+  canConfirm: function () {
+    if (FM.training.selecting) {
+      FM.training.message('Oyun seçimi işliyor. Ardından tekrar onaylayın.', 'The game is applying the selection. Confirm again when it is ready.');
+      return false;
+    }
+    var group = document.querySelector('[data-fm-training-group="session"]');
+    if (group && !group.querySelector('input[checked]')) {
+      FM.training.message('Önce bu kategoriden bir antrenman seçin.', 'Choose a training session from this category first.');
+      var first = group.querySelector('input:not(:disabled)');
+      if (first) first.focus();
+      return false;
+    }
+    return true;
+  },
+  afterRefresh: function () {
+    if (document.querySelector('[data-fm-training-picker]')) FM.training.opening = null;
+    var pending = FM.training.selecting;
+    if (!pending) return;
+    if (FM.dialog.identity(FM.dialog.current()) !== pending.owner) {
+      FM.training.selecting = null;
+      return;
+    }
+    var choice = document.getElementById(pending.id);
+    if (!choice || !choice.hasAttribute('checked')) return;
+    FM.training.selecting = null;
+    if (pending.category && document.activeElement === choice) {
+      var first = document.querySelector('[data-fm-training-group="session"] input:not(:disabled)');
+      if (first) first.focus();
+    }
+  },
+  key: function (e) {
+    var control = e.target;
+    if (e.defaultPrevented || e.ctrlKey || e.shiftKey || e.metaKey || !control
+        || !control.hasAttribute || !control.hasAttribute('data-fm-training-choice')) return false;
+    if (e.key !== 'ArrowDown' && (e.altKey || (e.key !== 'Enter' && e.key !== ' '))) return false;
+    e.preventDefault();
+    if (!e.repeat) FM.training.open(control);
+    return true;
+  }
+};
+FM.core.onRefresh(FM.training.afterRefresh);
 
 // --- FM.tabs: keyboard focus within the original TabBarHtml ---
 // Keep native activation on Enter/Space: loading a game tab can require a streamed
@@ -4168,6 +4270,7 @@ document.addEventListener('keydown', function (e) {
 });
 document.addEventListener('pointerdown', function () { FM.core.historyMove = null; FM.core.historyFocus = null; FM.core.nativeReturn = null; FM.core.actionFocus = null; FM.core.provisionalFocus = null; FM.dialog.actionOrigin = null; FM.msgview.returnFocus = null; FM.msgview.pendingOpen = null; FM.msgview.cancelSearchReturn(); }, true);
 FM.core.onKey(FM.contextmenu.key);
+FM.core.onKey(FM.training.key);
 FM.core.onKey(FM.dropdown.key);
 FM.core.onKey(FM.player.key);
 FM.core.onKey(FM.ti.key);

@@ -227,15 +227,36 @@ internal static class HtmlRenderer
             || items.Exists(item => item is ScreenWalker.CalendarItem { Training: true });
         bool turkishTraining = training && ScreenWalker.TrainingCulture().TwoLetterISOLanguageName == "tr";
         bool pickerHeadingPending = trainingPicker;
+        int sessionGroup = 0;
+        bool sessionPicker = trainingPicker && panelName == "TrainingSessionSelectCard";
         for (int i = 0; i < items.Count; i++)
         {
             if (ReferenceEquals(items[i], nativeTitle)) continue;
             if (pickerHeadingPending && items[i] is ScreenWalker.RadioGroupItem)
             {
-                sb.Append("<h2 tabindex=\"-1\" data-fm-training-options>")
+                sb.Append("<h2 id=\"fm-training-options\" tabindex=\"-1\" data-fm-training-options>")
                   .Append(turkishTraining ? "Antrenman programı seçin" : "Choose a training programme")
                   .Append("</h2>");
                 pickerHeadingPending = false;
+            }
+            if (sessionPicker && items[i] is ScreenWalker.RadioGroupItem group)
+            {
+                if (++sessionGroup <= 2)
+                {
+                    RenderRadioGroup(sb, group, sessionGroup == 1 ? "category" : "session",
+                        turkishTraining ? (sessionGroup == 1 ? "Antrenman kategorisi" : "Bu seansa uygulanacak antrenman")
+                            : (sessionGroup == 1 ? "Training category" : "Training to apply to this session"));
+                    continue;
+                }
+            }
+            if (sessionPicker && items[i] is ScreenWalker.StopItem confirm
+                && confirm.Element is Adapters.ButtonAdapter
+                && ServerText.Clean(confirm.Element.GetLabel()) is "Onayla" or "Confirm" or "Confirmar")
+            {
+                sb.Append("<div data-fm-training-confirm>");
+                RenderItem(sb, confirm);
+                sb.Append("</div>");
+                continue;
             }
             if (turkishTraining && items[i] is ScreenWalker.StopItem trainingStop)
             {
@@ -816,8 +837,7 @@ internal static class HtmlRenderer
         if (disabled) sb.Append(" disabled");
         else
         {
-            sb.Append(" onclick=\"act('").Append(id).Append("')\"")
-                .Append(" onkeydown=\"if(event.key==='ArrowDown' &amp;&amp; !event.ctrlKey &amp;&amp; !event.shiftKey &amp;&amp; !event.metaKey){event.preventDefault();event.stopPropagation();this.click();}\"");
+            sb.Append(" onclick=\"FM.training.open(this)\"");
             if (button.HasContextMenu) sb.Append(" data-fm-training-menu");
         }
         sb.Append("><span id=\"").Append(id).Append("-value\">")
@@ -2641,7 +2661,8 @@ internal static class HtmlRenderer
     // the radio that becomes selected, and goes through actradio, which selects the game element
     // silently - the browser shows the new choice and the screen reader announces it, so no status
     // line and no forced refresh, which is what kept the old per-radio inputs feeling stuck.
-    private static void RenderRadioGroup(StringBuilder sb, ScreenWalker.RadioGroupItem item)
+    private static void RenderRadioGroup(StringBuilder sb, ScreenWalker.RadioGroupItem item,
+        string trainingGroup = null, string trainingLabel = null)
     {
         // Streamed tables can yield across frames between walk and render. A tab
         // switch can hide the captured group in that interval: its adapters then
@@ -2667,7 +2688,7 @@ internal static class HtmlRenderer
         // Recovered live from the options themselves, so it stays right when the editor's own
         // instruction switcher moves to another instruction in place. The recovered name is also
         // the editor page's only title, so it doubles as a heading the player can jump to.
-        string label = item.Label;
+        string label = trainingLabel ?? item.Label;
         bool piEditor = false;
         if (string.IsNullOrEmpty(label))
         {
@@ -2682,6 +2703,7 @@ internal static class HtmlRenderer
         // "unavailable" honestly, and the game's own lock sentence follows with the why.
         bool groupLocked = piEditor && PlayerInstructions.EditorInstructionLocked();
         sb.Append("<fieldset role=\"radiogroup\"");
+        if (trainingGroup != null) sb.Append(" data-fm-training-group=\"").Append(trainingGroup).Append('"');
         if (!string.IsNullOrEmpty(label))
             sb.Append(" aria-label=\"").Append(ServerText.EscapeText(label)).Append("\"");
         sb.Append(">");
@@ -2697,6 +2719,7 @@ internal static class HtmlRenderer
               .Append("\" id=\"").Append(id).Append("\"")
               .Append(on ? " checked" : "");
             if (disabled) sb.Append(" disabled");
+            else if (trainingGroup != null) sb.Append(" onchange=\"FM.training.select(this)\"");
             else sb.Append(" onchange=\"actradio('").Append(id).Append("')\"");
             sb.Append("> ");
             string text = DisplayText.Of(radio);
