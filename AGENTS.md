@@ -5,6 +5,7 @@
 
 - By default, Codex performs source development and fixes only. The user runs builds, automated tests and ZIP packaging using scripts/Yerel-Derle.ps1, scripts/Yerel-Test.ps1 and scripts/Yerel-Paketle.ps1 in the independent checkout.
 - Do not run builds, automated tests or packaging unless the user explicitly requests that execution for the current task. Preparing scripts and source review remain permitted.
+- The user publishes with scripts/Yerel-Yayinla.ps1. It detects the stable version and verifies the distribution for the current clean commit. Codex does not invoke it without explicit authorization.
 - Keep build and test commands separate. Preserve all native compatibility, API, production profile, installer integrity and distribution checks. Never report user-run checks as passed without their results.
 
 ## Current maintainer instructions
