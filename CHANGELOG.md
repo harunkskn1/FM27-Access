@@ -6,6 +6,11 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 and the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 Version 0.1.0 is the first public release.
 
+## 0.2.23
+
+- Synchronize the training category and session selection with the game before confirming, and open the picker directly from the keyboard.
+- Use the same version reader for local packaging and publishing, and check for GitHub version conflicts before pushing.
+
 ## 0.2.22
 
 - Improve Companion focus and current session announcements in native training selectors, including the game's responsibility dialog.

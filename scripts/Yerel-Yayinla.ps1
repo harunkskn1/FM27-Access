@@ -5,10 +5,7 @@ param()
 . "$PSScriptRoot/LocalWorkflow.ps1"
 Start-LocalLog 'Yayınlama'
 try {
-    $version = ([xml](Get-Content -LiteralPath "$WorkflowRoot/Directory.Build.props" -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-    if ($version -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
-        throw 'Yayınlama için X.Y.Z biçiminde bir kararlı sürüm gerekiyor.'
-    }
+    $version = Get-LocalReleaseVersion
 
     $commit = & git -C $WorkflowRoot rev-parse --verify HEAD
     if ($LASTEXITCODE -ne 0 -or $commit -cnotmatch '^[0-9a-f]{40}$') {
@@ -21,7 +18,7 @@ try {
     if (!(Test-Path -LiteralPath $artifactRoot -PathType Container)) {
         throw 'Önce Yerel-Paketle.ps1 ile dağıtım paketi hazırlayın.'
     }
-    $distribution = Get-ChildItem -LiteralPath $artifactRoot -Directory -Filter "local-distribution-$version-*" |
+    $distribution = Get-ChildItem -LiteralPath $artifactRoot -Directory -Filter "local-distribution-*" |
         Sort-Object Name -Descending |
         Where-Object {
             $receipt = Join-Path $_.FullName 'build-info.json'

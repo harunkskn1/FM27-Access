@@ -7,6 +7,14 @@ if (Test-Path -LiteralPath $bundledDotNet) {
     $env:PATH = $env:DOTNET_ROOT + [IO.Path]::PathSeparator + $env:PATH
 }
 . "$PSScriptRoot/Common.ps1"
+function Get-LocalReleaseVersion {
+    $props = [xml](Get-Content -LiteralPath "$WorkflowRoot/Directory.Build.props" -Raw)
+    $version = $props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+    if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+        throw 'Dağıtım için X.Y.Z biçiminde bir kararlı sürüm gerekiyor.'
+    }
+    return $version
+}
 function Get-SourceFingerprint {
     $files = & git -C $WorkflowRoot ls-files
     if ($LASTEXITCODE -ne 0) { throw 'Kaynak dosyaları Git üzerinden okunamadı.' }

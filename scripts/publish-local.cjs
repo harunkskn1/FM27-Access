@@ -81,6 +81,20 @@ function publish(assets) {
     if (existingRepo !== repo) throw new Error('The independent repository could not be verified.');
     const repository = JSON.parse(github('repo', 'view', repo, '--json', 'nameWithOwner,visibility,isEmpty'));
     if (repository.nameWithOwner !== repo || repository.visibility !== 'PUBLIC') throw new Error('Unexpected repository.');
+    const tagRefs = api(`repos/${repo}/git/matching-refs/tags/${tag}`);
+    const existingTag = tagRefs.find(({ref}) => ref === `refs/tags/${tag}`);
+    if (existingTag && tagCommit(existingTag) !== commit) {
+        throw new Error(`${tag} başka bir Git kaydına ait. Yeni bir sürüm numarası kullanın.`);
+    }
+    const releaseArgs = ['release', 'view', tag, '--repo', repo, '--json', 'databaseId,isDraft'];
+    const existingRelease = run(gh, releaseArgs, {missing: /^(?:gh:.*\(HTTP 404\)|release not found(?: \(HTTP 404\))?)$/i});
+    if (existingRelease) {
+        const {databaseId} = JSON.parse(existingRelease);
+        const release = api(`repos/${repo}/releases/${databaseId}`);
+        if (release.tag_name !== tag || release.target_commitish !== commit || release.prerelease !== false) {
+            throw new Error(`${tag} için mevcut GitHub yayını bu pakete ait değil.`);
+        }
+    }
     const remoteHead = api(`repos/${repo}/branches/main`).commit.sha;
     if (!/^[a-f0-9]{40}$/.test(remoteHead)) throw new Error('Could not verify the remote main commit.');
     if (remoteHead !== commit) {
@@ -90,13 +104,7 @@ function publish(assets) {
             'push', `https://github.com/${repo}.git`, `${commit}:refs/heads/main`], {stream: true});
     }
     if (api(`repos/${repo}/branches/main`).commit.sha !== commit) throw new Error('Remote main differs from the approved commit.');
-    const tagRefs = api(`repos/${repo}/git/matching-refs/tags/${tag}`);
-    const existingTag = tagRefs.find(({ref}) => ref === `refs/tags/${tag}`);
-    if (existingTag && tagCommit(existingTag) !== commit) {
-        throw new Error('The existing tag points to another commit.');
-    }
-    const releaseArgs = ['release', 'view', tag, '--repo', repo, '--json', 'databaseId,isDraft'];
-    if (!run(gh, releaseArgs, {missing: /^(?:gh: )?release not found(?: \(HTTP 404\))?$/i})) {
+    if (!existingRelease) {
         githubWrite('release', 'create', tag, '--repo', repo, '--draft', '--target', commit, '--title', `FM27 Access ${version}`,
             '--notes', `See the changelog for FM27 Access ${version}: https://github.com/${repo}/blob/${commit}/CHANGELOG.md`);
     }
