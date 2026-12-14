@@ -3,11 +3,17 @@
 param([Parameter(Mandatory,ParameterSetName='Game')][string]$GamePath,
       [Parameter(Mandatory,ParameterSetName='References')][string]$BuildReferencesPath,
       [string]$OutputPath="$PSScriptRoot/../artifacts/distribution",
-      [string]$RunId='local', [string]$Commit,[switch]$BuildInstaller)
+      [string]$RunId='local', [string]$Commit,[switch]$BuildInstaller,[switch]$UseExistingBuild)
 . "$PSScriptRoot/Common.ps1"
 . "$PSScriptRoot/GameReport.ps1"
 . "$PSScriptRoot/ModPayload.ps1"
 $ErrorActionPreference='Stop'
+if ($UseExistingBuild) {
+    if ($BuildReferencesPath -or $BuildInstaller) { throw 'Existing-build packaging requires the local game and the existing installer.' }
+    . "$PSScriptRoot/LocalWorkflow.ps1"
+    $prepared = Confirm-LocalBuild
+    if ([IO.Path]::GetFullPath($GamePath) -ne $prepared.game) { throw 'Prepared build belongs to a different game directory.' }
+}
 $referencePin=Get-Content -LiteralPath "$ProjectRoot/packaging/build-references.json" -Raw|ConvertFrom-Json
 $localReferences=$referencePin.source -eq 'local-steam'
 if($localReferences -and ($RunId -ne 'local' -or !$GamePath -or $BuildReferencesPath)){throw 'This source pin requires a local game build.'}
@@ -43,8 +49,10 @@ try {
         Invoke-DotNet -Arguments @("$ProjectRoot/tools/game-inspect/bin/Release/net10.0/game-inspect.dll",'check-build-reference-baseline',$GamePath,"$ProjectRoot/packaging/build-references.json")
     }
     $profile=Get-ModDeploymentProfile $report
-    Invoke-DotNet -Arguments @('build',"$ProjectRoot/FM27Access.sln",'-c','Release',"-p:FM27GameDir=$([IO.Path]::GetFullPath($GamePath))",'-p:FM27DeveloperTools=false','--nologo')
-    New-ModPayload -Destination $payload -NativeReport $report -Configuration Release -ReferenceBuild:([bool]$BuildReferencesPath) -DistributionProxy
+    if (!$UseExistingBuild) {
+        Invoke-DotNet -Arguments @('build',"$ProjectRoot/FM27Access.sln",'-c','Release',"-p:FM27GameDir=$([IO.Path]::GetFullPath($GamePath))",'-p:FM27DeveloperTools=false','--nologo')
+    }
+    New-ModPayload -Destination $payload -NativeReport $report -Configuration Release -ReferenceBuild:([bool]$BuildReferencesPath) -DistributionProxy -UseExistingBuild:$UseExistingBuild
     # Add only the pristine redistributable loader. Never copy a local installation,
     # generated interop, caches, Unity libraries, plugins, patchers or game binaries.
     foreach($name in 'version.dll','doorstop_config.ini','.doorstop_version','dotnet','BepInEx/core'){

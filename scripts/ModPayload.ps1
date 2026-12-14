@@ -3,7 +3,7 @@ function New-ModPayload {
     param([Parameter(Mandatory)][string]$Destination,
           [Parameter(Mandatory)]$NativeReport,
           [ValidateSet('Debug','Release')][string]$Configuration='Release',
-          [switch]$DeveloperTools,[switch]$ReferenceBuild,[switch]$DistributionProxy)
+          [switch]$DeveloperTools,[switch]$ReferenceBuild,[switch]$DistributionProxy,[switch]$UseExistingBuild)
     if($DeveloperTools -and $Configuration -ne 'Debug'){throw 'Developer payload requires explicit Debug configuration.'}
     if(Test-Path -LiteralPath $Destination){throw 'Payload destination already exists; preserved.'}
     $plugin=Join-Path $Destination 'BepInEx/plugins/FM27Access'
@@ -24,7 +24,9 @@ function New-ModPayload {
         Copy-Item -LiteralPath (Join-Path $ProjectRoot 'lib/mcs-LICENSE.txt') -Destination $plugin
     }
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'Prism/dynamic/release/bin/prism.dll') -Destination "$plugin/prism/native/win-x64/prism.dll"
-    Invoke-DotNet -Arguments @('publish',(Join-Path $ProjectRoot 'FM27Access.CompanionApp'),'-c',$Configuration,"-p:FM27DeveloperTools=$($DeveloperTools.IsPresent.ToString().ToLowerInvariant())",'-o',"$plugin/companion",'--nologo') | Out-Host
+    $publishArguments = @('publish',(Join-Path $ProjectRoot 'FM27Access.CompanionApp'),'-c',$Configuration,"-p:FM27DeveloperTools=$($DeveloperTools.IsPresent.ToString().ToLowerInvariant())",'-o',"$plugin/companion",'--nologo')
+    if ($UseExistingBuild) { $publishArguments += @('--no-build','--no-restore') }
+    Invoke-DotNet -Arguments $publishArguments | Out-Host
     foreach($file in 'LICENSE','CREDITS.md'){Copy-Item -LiteralPath (Join-Path $ProjectRoot $file) -Destination $plugin}
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'packaging/THIRD-PARTY-LICENSES.txt') -Destination $plugin
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'packaging/licenses') -Destination "$plugin/licenses" -Recurse

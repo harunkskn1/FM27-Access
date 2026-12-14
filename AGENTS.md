@@ -1,5 +1,12 @@
 # NEW INDEPENDENT DEVELOPMENT SESSION
 
+
+## User-run builds, tests and packaging
+
+- By default, Codex performs source development and fixes only. The user runs builds, automated tests and ZIP packaging using scripts/Yerel-Derle.ps1, scripts/Yerel-Test.ps1 and scripts/Yerel-Paketle.ps1 in the independent checkout.
+- Do not run builds, automated tests or packaging unless the user explicitly requests that execution for the current task. Preparing scripts and source review remain permitted.
+- Keep build and test commands separate. Preserve all native compatibility, API, production profile, installer integrity and distribution checks. Never report user-run checks as passed without their results.
+
 ## Current maintainer instructions
 
 This project is now being developed independently in a new local Windows development environment.
