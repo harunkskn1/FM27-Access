@@ -36,7 +36,7 @@ internal static class MessageViewSurface
     private const string PanelName = "PortalMessagesTool";
     private const string ContentRootName = "MessagesToolBlockMessageContent";
     private const string SubjectElementName = "MessageTitle";
-    private const string CloseLabel = "Close message";
+    private static string CloseLabel => ServerText.IsTurkishUi ? "Mesajı kapat" : "Close message";
 
     // FM26 message prose, titles and metadata are readonly text. Keep useful
     // person/entity-list and table links under their own native components.
@@ -52,6 +52,61 @@ internal static class MessageViewSurface
             if (ancestor.TryCast<SI.Bindable.Panel>() != null) break;
         }
         return false;
+    }
+
+    // Training attachments render sessions as icon-only binding instances.
+    // Read the nearest session instance only: a sibling slot can have a different programme.
+    internal static string TrainingSessionIconLabel(VisualElement element)
+    {
+        if (element?.name != "Icon" || !ElementBridge.IsInPanel(element, PanelName)) return null;
+        var sprite = Adapters.SpriteHelper.ReadSpriteName(element);
+        string category = TrainingSpriteCategory(sprite);
+        bool nativeTrainingGlyph = category != null;
+        for (var up = element.parent; up != null && up.name != ContentRootName; up = up.parent)
+        {
+            if (up.TryCast<SI.Bindable.Panel>() != null) break;
+            var node = BindingRecords.NodeOf(up);
+            if (node == null) continue;
+            var record = BindingRecords.RecordOf(BindingRecords.ValueOf(node));
+            if (record != null)
+            {
+                var fields = BindingRecords.Fields(record);
+                var name = BindingRecords.TextOf(BindingRecords.Field(fields, "SessionName"))
+                    ?? BindingRecords.TextOf(BindingRecords.Field(fields, "TrainingSessionName"));
+                if (!string.IsNullOrWhiteSpace(name)) return name;
+            }
+            // A session reference may expose the name as a sibling property of
+            // the icon rather than a field of the row record. Do not descend
+            // into a day/list binding that could return a different session.
+            foreach (var child in node.Children)
+            {
+                if (child.Name is not ("SessionName" or "TrainingSessionName")) continue;
+                var name = BindingRecords.TextOf(BindingRecords.ValueOf(child));
+                if (!string.IsNullOrWhiteSpace(name)) return name;
+            }
+            break;
+        }
+        if (!nativeTrainingGlyph) return null;
+        return string.IsNullOrWhiteSpace(element.tooltip) ? category : element.tooltip;
+    }
+
+    private static string TrainingSpriteCategory(string sprite)
+    {
+        if (string.IsNullOrEmpty(sprite)) return null;
+        int suffix = sprite.IndexOf('_');
+        string family = suffix < 0 ? sprite : sprite.Substring(0, suffix);
+        var labels = family.ToLowerInvariant() switch
+        {
+            "training rest" => ("Dinlenme", "Rest"),
+            "training physical" => ("Fiziksel antrenman", "Physical training"),
+            "training general" => ("Genel antrenman", "General training"),
+            "training set pieces" => ("Duran top antrenmanı", "Set-piece training"),
+            "in-possession" => ("Topa sahipken antrenman", "In-possession training"),
+            "out-of-possession" => ("Top rakipteyken antrenman", "Out-of-possession training"),
+            "miscellaneous" => ("Diğer antrenmanlar", "Miscellaneous training"),
+            _ => (null, null),
+        };
+        return ServerText.IsTurkishUi ? labels.Item1 : labels.Item2;
     }
 
     private const int OpenStepMs = 100;

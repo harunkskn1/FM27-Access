@@ -72,7 +72,7 @@ internal static class SpriteHelper
 
         // FM27's compact weekly training tile draws Rest with an icon alone.
         // This observed asset family carries the same meaning at 2x/3x sizes.
-        if (spriteName.StartsWith("training rest_", StringComparison.OrdinalIgnoreCase)) return "Rest";
+        if (spriteName.StartsWith("training rest_", StringComparison.OrdinalIgnoreCase)) return Server.ServerText.IsTurkishUi ? "Dinlenme" : "Rest";
         // Informative contract-type pictogram in the shared person report tile.
         if (element.name is "ContractIcon" or "ContractImage"
             && spriteName.StartsWith("contract-full-time_", StringComparison.OrdinalIgnoreCase))
@@ -187,13 +187,24 @@ internal static class SpriteHelper
     {
         // The same condition slot uses words for injury severity in FM27,
         // rather than a numeric fitness level. Never expose the template id.
-        if (spriteName.StartsWith("level=injured,", StringComparison.OrdinalIgnoreCase)) return "Injured";
-        if (spriteName.StartsWith("level=slightly injured,", StringComparison.OrdinalIgnoreCase)) return "Slightly injured";
+        if (string.IsNullOrEmpty(spriteName)) return null;
+        if (spriteName.StartsWith("level=injured,", StringComparison.OrdinalIgnoreCase)) return Server.ServerText.IsTurkishUi ? "Sakat" : "Injured";
+        if (spriteName.StartsWith("level=slightly injured,", StringComparison.OrdinalIgnoreCase)) return Server.ServerText.IsTurkishUi ? "Hafif sakat" : "Slightly injured";
         var match = LevelPattern.Match(spriteName);
         if (!match.Success)
             return null;
 
         var level = int.Parse(match.Groups[1].Value);
+        if (Server.ServerText.IsTurkishUi)
+            return level switch
+            {
+                1 => "Çok kötü kondisyon",
+                2 => "Kötü kondisyon",
+                3 => "Orta kondisyon",
+                4 => "İyi kondisyon",
+                5 => "Mükemmel kondisyon",
+                _ => $"Kondisyon seviyesi {level}",
+            };
         var label = level switch
         {
             1 => "Terrible",

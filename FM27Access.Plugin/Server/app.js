@@ -668,7 +668,10 @@ FM.core = {
             // Reuse the navigator's existing repair after its query/expansion
             // has been restored; focusing a hidden leaf here does nothing.
             if (FM.navigator && el.getAttribute('role') === 'treeitem') { FM.navigator.refreshFocus = target; }
-            el.focus(); if (FM.core.blur) { el.blur(); }
+            if (document.activeElement !== el || !el.closest('[data-fm-training-group="session"]')) {
+              el.focus();
+            }
+            if (FM.core.blur) { el.blur(); }
           } else if (historyReturn && historyTarget
               && (document.activeElement === document.body
                 || document.activeElement.hasAttribute('data-fm-history'))) {

@@ -83,7 +83,9 @@ internal class AttributeRowAdapter : PluginAdapterBase
         if (sprite == null)
             return Speech.Degrade.Read($"Attribute change arrow for '{Element.name}' has no readable sprite");
 
-        return Navigation.AttributeChange.LabelFor(sprite)
+        var change = Navigation.AttributeChange.LabelFor(sprite);
+        if (change == "Slight regression") return "";
+        return change
                ?? Speech.Degrade.Read($"Unrecognised attribute change sprite '{sprite}'");
     }
 

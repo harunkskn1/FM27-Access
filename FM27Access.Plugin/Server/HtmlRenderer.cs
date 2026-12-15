@@ -504,7 +504,7 @@ internal static class HtmlRenderer
         sb.Append("<table>");
         if (item.Caption != null) sb.Append("<caption>").Append(ServerText.EscapeText(item.Caption)).Append("</caption>");
         sb.Append("<thead><tr>");
-        foreach(string heading in item.Headers)sb.Append("<th scope=\"col\">").Append(ServerText.EscapeText(heading)).Append("</th>");
+        foreach(string heading in item.Headers)sb.Append("<th scope=\"col\">").Append(ServerText.EscapeText(ServerText.UiCaption(heading))).Append("</th>");
         sb.Append("</tr></thead><tbody>");
         foreach(var row in item.Rows)
         {
@@ -535,7 +535,7 @@ internal static class HtmlRenderer
     {
         sb.Append("<table><thead><tr>");
         foreach (var h in headers)
-            sb.Append("<th scope=\"col\">").Append(ServerText.Escape(h)).Append("</th>");
+            sb.Append("<th scope=\"col\">").Append(ServerText.Escape(ServerText.UiCaption(h))).Append("</th>");
         sb.Append("</tr></thead><tbody>");
         for (int r = 0; r < rows.Count; r++)
         {
@@ -631,7 +631,7 @@ internal static class HtmlRenderer
 
         sb.Append("<table><thead><tr>");
         foreach (var h in ScreenWalker.ScoutFocusListItem.Headers)
-            sb.Append("<th scope=\"col\">").Append(ServerText.Escape(h)).Append("</th>");
+            sb.Append("<th scope=\"col\">").Append(ServerText.Escape(ServerText.UiCaption(h))).Append("</th>");
         sb.Append("</tr></thead><tbody>");
         foreach (var row in item.Rows)
         {
@@ -673,7 +673,7 @@ internal static class HtmlRenderer
         string groupName = "fmrg" + (uint)ServerHandles.IdentityPath(item.Group).GetHashCode();
         sb.Append("<table><thead><tr>");
         foreach (var h in ScreenWalker.FocusListItem.Headers)
-            sb.Append("<th scope=\"col\">").Append(ServerText.Escape(h)).Append("</th>");
+            sb.Append("<th scope=\"col\">").Append(ServerText.Escape(ServerText.UiCaption(h))).Append("</th>");
         sb.Append("</tr></thead><tbody>");
         foreach (var row in item.Rows)
         {
@@ -1339,7 +1339,7 @@ internal static class HtmlRenderer
             }
             sb.Append("<tr><th scope=\"row\">");
             if (row.LabelSource != null) RenderPlayerBannerValue(sb, row.LabelSource);
-            else if (row.Label != null) sb.Append(ServerText.EscapeText(row.Label));
+            else if (row.Label != null) sb.Append(ServerText.EscapeText(ServerText.UiCaption(row.Label)));
             sb.Append("</th><td>");
             if (row.Parts != null) AppendJoinedTextParts(sb, row.Parts);
             else RenderPlayerBannerValue(sb, row.Value);
@@ -1436,8 +1436,9 @@ internal static class HtmlRenderer
         string tid = LiveValues.AllocateId(ServerHandles.IdentityPath(item.List) + "#attrtable");
         sb.Append("<table id=\"").Append(tid).Append("\"><thead><tr>")
           .Append("<th scope=\"col\" aria-sort=\"none\"><button type=\"button\" onclick=\"fmattrs('")
-          .Append(tid).Append("')\">Stat</button></th>");
-        if (showChangeColumn) sb.Append("<th scope=\"col\">Change this month</th>");
+          .Append(tid).Append("')\">").Append(ServerText.UiCaption("Stat")).Append("</button></th>");
+        if (showChangeColumn)
+            sb.Append("<th scope=\"col\">").Append(ServerText.UiCaption("Change this month")).Append("</th>");
         sb.Append("</tr></thead><tbody>");
         for (int i = 0; i < item.Rows.Count; i++)
         {
@@ -1965,13 +1966,13 @@ internal static class HtmlRenderer
         // which has no action to lose — collapses into a live-tracked span.
         if (ServerText.SafeRole(item.Value) == "button" && !ServerText.IsDisabled(item.Value))
         {
-            sb.Append("<p>").Append(ServerText.Escape(item.Label)).Append(": ");
+            sb.Append("<p>").Append(ServerText.Escape(ServerText.UiCaption(item.Label))).Append(": ");
             AppendButton(sb, item.Value, null);
             sb.Append("</p>");
             return;
         }
         string id = LiveValues.RegisterReadOnly(item.Value);
-        sb.Append("<p>").Append(ServerText.Escape(item.Label)).Append(": <span id=\"").Append(id).Append("\">")
+        sb.Append("<p>").Append(ServerText.Escape(ServerText.UiCaption(item.Label))).Append(": <span id=\"").Append(id).Append("\">")
           .Append(ServerText.Escape(DisplayText.Of(item.Value))).Append("</span></p>");
     }
 
@@ -2702,9 +2703,12 @@ internal static class HtmlRenderer
         // which here would leave a checked radio the game rejected. Disabled radios say
         // "unavailable" honestly, and the game's own lock sentence follows with the why.
         bool groupLocked = piEditor && PlayerInstructions.EditorInstructionLocked();
-        sb.Append("<fieldset role=\"radiogroup\"");
+        // Individual sessions still share a native HTML radio name for arrow
+        // navigation. A neutral container avoids repeating the group name.
+        bool sessionChoices = trainingGroup == "session";
+        sb.Append(sessionChoices ? "<div id=\"fm-training-session-choices\"" : "<fieldset role=\"radiogroup\"");
         if (trainingGroup != null) sb.Append(" data-fm-training-group=\"").Append(trainingGroup).Append('"');
-        if (!string.IsNullOrEmpty(label))
+        if (!sessionChoices && !string.IsNullOrEmpty(label))
             sb.Append(" aria-label=\"").Append(ServerText.EscapeText(label)).Append("\"");
         sb.Append(">");
         for (int r = 0; r < item.Radios.Count; r++)
@@ -2761,7 +2765,7 @@ internal static class HtmlRenderer
                 foreach (var extra in item.RadioExtras[r])
                     RenderNode(sb, extra);
         }
-        sb.Append("</fieldset>");
+        sb.Append(sessionChoices ? "</div>" : "</fieldset>");
     }
 
     // A tab group as an ARIA tablist. Each tab registers a handle so act() activates it
@@ -3209,11 +3213,11 @@ internal static class HtmlRenderer
             // opened with Shift+F10 or the Applications key like any other menu-bearing control.
             // Left-click still sorts; the two gestures are separate paths in the game too.
             AppendContextMenuAttr(sb, h.HasContextMenu);
-            sb.Append(">").Append(ServerText.EscapeText(label ?? h.Text)).Append("</button>");
+            sb.Append(">").Append(ServerText.EscapeText(ServerText.UiCaption(label ?? h.Text))).Append("</button>");
         }
         else
         {
-            sb.Append(ServerText.EscapeText(label ?? h.Text));
+            sb.Append(ServerText.EscapeText(ServerText.UiCaption(label ?? h.Text)));
         }
         sb.Append("</th>");
     }
@@ -4206,11 +4210,11 @@ internal static class HtmlRenderer
                   .Append(id).Append("')\"");
                 if (ServerText.IsDisabled(headerAdapter)) sb.Append(" disabled");
                 AppendContextMenuAttr(sb, h.HasContextMenu);
-                sb.Append(">").Append(ServerText.EscapeText(h.Text)).Append("</button>");
+                sb.Append(">").Append(ServerText.EscapeText(ServerText.UiCaption(h.Text))).Append("</button>");
             }
             else
             {
-                sb.Append(ServerText.EscapeText(h.Text));
+                sb.Append(ServerText.EscapeText(ServerText.UiCaption(h.Text)));
             }
         }
         sb.Append("</th>");

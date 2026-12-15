@@ -28,7 +28,7 @@ internal class ImageAdapter : PluginAdapterBase
             return "Squad hierarchy";
         var tooltip = Element.tooltip;
         if (!string.IsNullOrEmpty(tooltip))
-            return tooltip;
+            return Server.ServerText.UiCaption(tooltip);
 
         var name = Element.name;
         if (!string.IsNullOrEmpty(name))
@@ -40,7 +40,8 @@ internal class ImageAdapter : PluginAdapterBase
     public override string GetState() => IsPortraitMenu ? new ButtonAdapter(Element).GetState() : "";
 
     private string ContentLabel()
-        => CalendarEventAdapter.CompactEventLabel(Element) ?? SpriteHelper.GetSpriteLabel(Element);
+        => Server.MessageViewSurface.TrainingSessionIconLabel(Element)
+            ?? CalendarEventAdapter.CompactEventLabel(Element) ?? SpriteHelper.GetSpriteLabel(Element);
 
     public override string GetAnnouncement()
     {

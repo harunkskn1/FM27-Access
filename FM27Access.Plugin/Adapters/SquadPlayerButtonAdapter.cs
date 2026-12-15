@@ -64,7 +64,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         if (moraleLabel != null)
             suffix += $", {moraleLabel}";
         if (conditionLabel != null)
-            suffix += $", {conditionLabel} condition";
+            suffix += ", " + conditionLabel;
 
         return suffix + StatusSuffix();
     }
@@ -165,7 +165,9 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
         // continuously. The sprite word is the fallback when the binding is unreadable: the
         // game's own truth, just coarser.
         if (Server.MatchSquadReadout.TryReadRowCondition(Element, out var percent))
-            return Math.Round(percent).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%";
+            return Server.ServerText.IsTurkishUi
+                ? $"Kondisyon yüzde {Math.Round(percent)}"
+                : Math.Round(percent).ToString(System.Globalization.CultureInfo.InvariantCulture) + "% condition";
 
         var spriteName = SpriteHelper.ReadSpriteName(conditionIcon);
         if (spriteName == null)
@@ -173,7 +175,7 @@ internal class SquadPlayerButtonAdapter : ButtonAdapter
 
         var label = SpriteHelper.TryConditionLabel(spriteName);
         if (label != null)
-            return label.Replace(" condition", "");
+            return label;
 
         Speech.Log.Warn($"[SquadPlayerButton] Condition sprite has no level: \"{spriteName}\"");
         return null;

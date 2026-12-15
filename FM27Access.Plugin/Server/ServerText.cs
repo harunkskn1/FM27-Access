@@ -16,6 +16,32 @@ namespace FM27Access.Plugin.Server;
 /// </summary>
 internal static class ServerText
 {
+    internal static bool IsTurkishUi => DocumentLanguage.IsTurkish(SI.Translation.TranslationManager.CurrentLanguage);
+
+    internal static string UiCaption(string caption)
+    {
+        if (caption == null) return null;
+        string translated = caption.Trim().ToLowerInvariant() switch
+        {
+            "squad number" => "Forma numarası",
+            "position" => "Mevki",
+            "nationality" => "Uyruk",
+            "age" => "Yaş",
+            "status" => "Durum",
+            "contract" => "Sözleşme",
+            "playing time" => "Oynama süresi",
+            "stat" => "İstatistik",
+            "change this month" => "Bu ayki değişim",
+            "terrible condition" => "Çok kötü kondisyon",
+            "poor condition" => "Kötü kondisyon",
+            "fair condition" => "Orta kondisyon",
+            "good condition" => "İyi kondisyon",
+            "excellent condition" => "Mükemmel kondisyon",
+            _ => null,
+        };
+        return translated != null && IsTurkishUi ? translated : caption;
+    }
+
     internal static bool IsHeading(IAccessibleElement el)
     {
         try { return NavigationManager.IsHeading(el); }
