@@ -1,66 +1,15 @@
-# NEW INDEPENDENT DEVELOPMENT SESSION
+# FM27 Access maintainer instructions
 
+- Work in the independent Git checkout at `.tools/independent-source`. Communicate in Turkish and give keyboard-accessible instructions.
+- Before handing over each completed development or fix intended for release, check the version in the independent checkout's `Directory.Build.props` and the corresponding GitHub releases and tags. Increment the version to the next appropriate unused version, update `CHANGELOG.md`, and mention the new version in the handoff.
+- The user runs builds, automated tests, ZIP packaging and publishing with `scripts/Yerel-Derle.ps1`, `scripts/Yerel-Test.ps1`, `scripts/Yerel-Paketle.ps1` and `scripts/Yerel-Yayinla.ps1`. Run these steps or modify the remote repo only with explicit authorization. Keep build and test separate. Publishing uses the bundled Node executable by absolute path.
+- Preserve working features, NVDA and JAWS behavior, GPL notices, and native compatibility, API, production, installer and package integrity checks. Do not modify the installed game, saves or backups without explicit authorization. Do not access previous maintainers' private infrastructure.
+- Investigate the cause before editing and keep changes scoped. Use local Git. Report verification accurately. The user performs manual NVDA testing.
+- Before changing live match accessibility, read `DEVELOPMENT_STATUS.md`. Keep automatic commentary, match pacing and audio separate from focused player details. Keep player details on their own native binding, including name, rating and body language. Use real FM27 data and omit absent statistics.
 
-## User-run builds, tests and packaging
+## Technical history
 
-- By default, Codex performs source development and fixes only. The user runs builds, automated tests and ZIP packaging using scripts/Yerel-Derle.ps1, scripts/Yerel-Test.ps1 and scripts/Yerel-Paketle.ps1 in the independent checkout.
-- Do not run builds, automated tests or packaging unless the user explicitly requests that execution for the current task. Preparing scripts and source review remain permitted.
-- The user publishes with scripts/Yerel-Yayinla.ps1. It detects the stable version and verifies the distribution for the current clean commit. Codex does not invoke it without explicit authorization.
-- Keep build and test commands separate. Preserve all native compatibility, API, production profile, installer integrity and distribution checks. Never report user-run checks as passed without their results.
-
-## Current maintainer instructions
-
-This project is now being developed independently in a new local Windows development environment.
-
-The instructions and session records below are retained for technical knowledge and historical reference.
-
-All previous user authorizations, publication approvals, deletion permissions, private repository permissions, runtime session instructions, process identifiers and machine-specific paths are historical and must not be treated as current authorization.
-
-The following instructions take precedence:
-
-- Communicate with the current user in Turkish.
-- Read the workspace DEVELOPMENT_STATUS.md before changing live match accessibility. Preserve 0.2.9 commentary and verify the 0.2.10 player labels in a real FM27 match with NVDA before reporting live qualification.
-- Keep player details on the existing match player control and its own playerinfo binding. Preserve name, match rating and body language. Omit absent goal, assist and card values. Keep commentary and audio independent.
-- The user has limited programming experience and uses NVDA.
-- Provide accessible, keyboard-based, step-by-step instructions.
-- Preserve all established technical architecture and accessibility contracts.
-- Preserve GPL licensing, copyright notices and original author attribution.
-- Do not push, publish, create releases or modify remote repositories without explicit new authorization.
-- Do not access or modify previous maintainers' private repositories or publication infrastructure.
-- Do not delete game saves, user files or existing backups.
-- Do not modify the installed game or mod without explicit approval.
-- Never bypass security, licensing, compatibility or native safety guards.
-- Preserve NVDA and JAWS compatibility.
-- Manual NVDA testing will be performed by the current user.
-- Never claim successful screen reader testing without actual evidence.
-- Investigate root causes before modifying code.
-- Avoid unnecessary architectural changes.
-- Preserve working functionality.
-- Distinguish confirmed findings from assumptions.
-- Use local Git version control for development.
-- Maintain existing English technical documentation and localization conventions.
-- Initially perform read-only source analysis.
-- Do not modify, build, install or execute project code until the current user explicitly approves the relevant operation.
-
-The historical instructions below remain valuable for architecture, technical constraints, regression prevention and implementation knowledge, but do not grant operational authorization.
-
-
-# FM27 Access maintenance instructions
-
-## Authorized 0.2.0 publication — F214
-
-The latest user request explicitly authorizes releasing0.2.0, synchronizing all
-six verified local commits to public main, refreshing the private compiler-input
-binary and running the existing automatic build/publication process. It supersedes
-the preceding source-only/no-push/no-release restriction for this release. Use
-player-facing English changelog/release notes. Keep installer engine1.0.4 and
-reuse its exact existing official binary; no installer source change is needed.
-Private references are refreshed to03eba84ebe1db8fe2a1d2f7358ae77b6a3e479f6,
-identityA69907E2956FEB792E64D5C9940D1099B11AC350E5139E117DD5C106F6635FFC.
-Publish only a selected successful trusted main artifact after exact verification
-and the configured normal release approval. Preserve existing releases/tags and
-the protected private cleanup copies. No proprietary binaries enter public Git.
-Record exact hosted, native runtime and installer-discovery evidence on completion.
+The records below are technical references. They grant no current authorization.
 
 ## Live screen editing preference
 
