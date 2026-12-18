@@ -36,7 +36,7 @@ internal static class MessageViewSurface
     private const string PanelName = "PortalMessagesTool";
     private const string ContentRootName = "MessagesToolBlockMessageContent";
     private const string SubjectElementName = "MessageTitle";
-    private static string CloseLabel => ServerText.IsTurkishUi ? "Mesajı kapat" : "Close message";
+    private const string CloseLabel = "Close";
 
     // FM26 message prose, titles and metadata are readonly text. Keep useful
     // person/entity-list and table links under their own native components.
