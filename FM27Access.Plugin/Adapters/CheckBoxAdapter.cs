@@ -21,6 +21,11 @@ internal class CheckBoxAdapter : PluginAdapterBase
 
     public override string GetLabel()
     {
+        // Search attributes are individual choices. Their own localized label
+        // takes precedence over a heading found by walking up the form.
+        if (IsSearchAttributeChoice())
+            return SearchAttributeLabel() ?? Speech.Degrade.Unreadable;
+
         // FM27's hybrid task card owns its title and explanation. The form's
         // question above the card group is not the name of every choice.
         if (IsLabelledCard())
@@ -113,6 +118,32 @@ internal class CheckBoxAdapter : PluginAdapterBase
         return null;
     }
 
+    private bool IsSearchAttributeChoice()
+    {
+        if (!ElementBridge.IsInPanel(Element, "PlayerSearchConditionFiltersCard")) return false;
+        for (var parent = Element.parent; parent != null; parent = parent.parent)
+        {
+            if (parent.name?.StartsWith("player-attributes-", StringComparison.Ordinal) == true)
+                return true;
+            if (parent.GetIl2CppType().Name == "Panel") break;
+        }
+        return false;
+    }
+
+    private string SearchAttributeLabel()
+    {
+        var caption = Element.Cast<Toggle>().label;
+        if (string.IsNullOrWhiteSpace(caption)) caption = FindAllChildText();
+        if (!string.IsNullOrWhiteSpace(caption)) return caption;
+
+        // Some rows place their text after the box in its immediate container.
+        // Never borrow text from the category or from another choice.
+        var parent = Element.parent;
+        if (parent == null || parent.hierarchy.childCount != 2
+            || parent.name?.StartsWith("player-attributes-", StringComparison.Ordinal) == true) return null;
+        return FindDirectSiblingText();
+    }
+
     private string OwnLocalizedCaption()
     {
         // Switch captions can be On/Off values; cards retain their complete title
@@ -150,6 +181,7 @@ internal class CheckBoxAdapter : PluginAdapterBase
         var list = new System.Collections.Generic.List<string>();
         void Add(string s) { if (!string.IsNullOrEmpty(s) && !list.Contains(s)) list.Add(s); }
         Add(GetLabel());                    // the row label, folded as the accessible name
+        if (IsSearchAttributeChoice()) return list;
         // A settings toggle's visible status ("On") sits beside it as a stray Text stop — bound to
         // the toggle's label on some, a plain sibling on others. Fold both forms so the status does
         // not read as a separate line above the checkbox.

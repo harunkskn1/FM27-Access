@@ -6,6 +6,10 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 and the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 Version 0.1.0 is the first public release.
 
+## 0.2.25
+
+- Read each player search attribute checkbox by its own localized name while preserving category headings and checked state.
+
 ## 0.2.24
 
 - Improve Turkish Companion captions, training report labels and live condition announcements.
