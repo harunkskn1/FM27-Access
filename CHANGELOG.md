@@ -6,6 +6,11 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 and the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 Version 0.1.0 is the first public release.
 
+## 0.2.26
+
+- Add a player-specific Actions button to the first-team squad and player database lists using the existing native menu.
+- Notify Companion of navigation before reading outgoing values and avoid overlapping a navigation refresh with its follow-up.
+
 ## 0.2.25
 
 - Read each player search attribute checkbox by its own localized name while preserving category headings and checked state.

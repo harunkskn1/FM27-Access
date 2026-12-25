@@ -1159,6 +1159,7 @@ internal sealed class TableContext : IContainerContext
 
         string name = NameCellText(model.Cells[nameCol]);
         if (string.IsNullOrEmpty(name)) return null;
+        model.NameColumn = nameCol;
 
         // Detail comes only from plain-text cells (the squad picker's position column). A cell
         // holding a control would bake that control's LIVE value into the checkbox name — the
@@ -1673,6 +1674,7 @@ internal sealed class TableRow
     // The row's selection-checkbox name ("<entity>, <position>"), or null on rows with no name cell
     // so the HTML surface falls back to joining plain-text cells. Computed once at row-model build.
     public string SelectionLabel;
+    public int NameColumn = -1;
 }
 
 // A cell can hold more than one interactive element (e.g. a name button beside a role dropdown),

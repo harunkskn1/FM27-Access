@@ -227,6 +227,8 @@ internal static class HtmlRenderer
             || items.Exists(item => item is ScreenWalker.CalendarItem { Training: true });
         bool turkishTraining = training && ScreenWalker.TrainingCulture().TwoLetterISOLanguageName == "tr";
         bool pickerHeadingPending = trainingPicker;
+        bool playerRowActions = panelName == "PlayerSearchReport"
+            || panelName == "TeamSquadReport" && items.Any(IsFirstTeamPlayerCount);
         int sessionGroup = 0;
         bool sessionPicker = trainingPicker && panelName == "TrainingSessionSelectCard";
         for (int i = 0; i < items.Count; i++)
@@ -294,8 +296,26 @@ internal static class HtmlRenderer
                 && string.Equals(TextFilters.CleanForDisplay(heading.Text ?? "").Trim(),
                     TextFilters.CleanForDisplay(title ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
                 continue;
-            RenderItem(sb, items[i]);
+            if (playerRowActions && items[i] is ScreenWalker.TableItem { MultiSelect: true } players)
+                RenderTable(sb, players, playerRowActions: true);
+            else
+                RenderItem(sb, items[i]);
         }
+    }
+
+    // The same report asset can show youth squads. Only its senior squad
+    // count caption identifies the first-team list in the supported locales.
+    private static bool IsFirstTeamPlayerCount(ScreenWalker.RenderItem item)
+    {
+        string label = item switch
+        {
+            ScreenWalker.StopItem stop => ServerText.Clean(ServerText.Label(stop.Element)),
+            ScreenWalker.HeadingItem heading => heading.Text,
+            _ => null,
+        };
+        return label?.StartsWith("As Kadro Oyuncu (", StringComparison.Ordinal) == true
+            || label?.StartsWith("First Team Players (", StringComparison.OrdinalIgnoreCase) == true
+            || label?.StartsWith("First Team Player (", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     private static string TrainingText(string text)
@@ -2881,7 +2901,7 @@ internal static class HtmlRenderer
     // sniffs it and flags the compose provisional so the settle tick re-reads the page.
     internal const string ProvisionalComment = "<!--fm-provisional-->";
 
-    private static void RenderTable(StringBuilder sb, ScreenWalker.TableItem t)
+    private static void RenderTable(StringBuilder sb, ScreenWalker.TableItem t, bool playerRowActions = false)
     {
         // Like ordinary stops and attribute lists, an outgoing native table
         // can remain attached while its ancestor is hidden during the load.
@@ -2994,7 +3014,8 @@ internal static class HtmlRenderer
                     ? t.Headers[c].Text : "";
                 string toggleLabel = isGrid ? JoinNonEmpty(rowIdentity, header) : rowLabel;
                 sb.Append("<td>");
-                RenderCell(sb, t.Table, tablePath, row.DataIndex, c, row, row.Cells[c], toggleLabel, header);
+                RenderCell(sb, t.Table, tablePath, row.DataIndex, c, row, row.Cells[c], toggleLabel, header,
+                    playerActions: playerRowActions && c == row.NameColumn && !string.IsNullOrEmpty(row.NativeIdentity));
                 sb.Append("</td>");
             }
             sb.Append("</tr>");
@@ -3280,10 +3301,10 @@ internal static class HtmlRenderer
     // interactive element carries its own handle keyed by its position in the cell, so the action
     // dispatches to the right control even when a cell holds several.
     internal static string RegisterCellHandle(VisualElement table, string tablePath,
-        int dataIndex, int col, int element, string nativeIdentity, bool disclosure = false, bool manySelector = false)
+        int dataIndex, int col, int element, string nativeIdentity, bool disclosure = false, bool manySelector = false, bool menuButton = false)
     {
         var key = tablePath + (nativeIdentity == null ? "@" + dataIndex : "@record:" + nativeIdentity)
-            + "," + col + "#" + element;
+            + "," + col + "#" + element + (menuButton ? ":actions" : "");
         return ServerHandles.RegisterKey(new ServerHandles.CellHandle
         {
             Table = table, Row = dataIndex, Col = col, ElementIndex = element,
@@ -3292,7 +3313,7 @@ internal static class HtmlRenderer
         }, key);
     }
 
-    internal static void RenderCell(StringBuilder sb, VisualElement table, string tablePath, int dataIndex, int col, Contexts.TableRow row, Contexts.TableCell cell, string rowLabel, string header, int firstElement = 0)
+    internal static void RenderCell(StringBuilder sb, VisualElement table, string tablePath, int dataIndex, int col, Contexts.TableRow row, Contexts.TableCell cell, string rowLabel, string header, int firstElement = 0, bool playerActions = false)
     {
         if (cell.StatusFlagsUnreadable || cell.StatusFlags != null)
         {
@@ -3455,6 +3476,17 @@ internal static class HtmlRenderer
                   .Append("\" onclick=\"act('").Append(id).Append("')\"");
                 AppendContextMenuAttr(sb, elem.HasContextMenu);
                 sb.Append(">").Append(ServerText.EscapeText(elem.Text)).Append("</button>");
+                if (playerActions && elem.HasContextMenu && !string.IsNullOrWhiteSpace(elem.Text))
+                {
+                    string menuId = RegisterCellHandle(table, tablePath, dataIndex, col, e, row.NativeIdentity, menuButton: true);
+                    string caption = ServerText.IsTurkishUi ? "Eylemler" : "Actions";
+                    string name = ServerText.IsTurkishUi ? elem.Text + " için Eylemler" : "Actions for " + elem.Text;
+                    sb.Append(" <button type=\"button\" id=\"").Append(menuId)
+                      .Append("\" aria-haspopup=\"menu\" aria-label=\"").Append(ServerText.EscapeText(name))
+                      .Append("\" onclick=\"FM.contextmenu.open('").Append(menuId).Append("')\">")
+                      .Append(caption).Append("</button>");
+                    playerActions = false;
+                }
             }
             else
             {

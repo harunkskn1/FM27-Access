@@ -504,17 +504,30 @@ internal static class SseStreamer
                                     // guard below) rather than killing the game — the crashing gate still runs
                                     // on the /body render a real change triggers.
                                     var set = InteractivePanels.CurrentOrNull();
-                                    snap = LiveValues.Snapshot();
-                                    valuesReadAt = NativeValueRevision.Next();
                                     if (set == null) t = null;
                                     else
                                     {
                                         t = ServerText.ScreenToken(set);
+                                        // The new page will get a full body read. Reading values and
+                                        // settle shape from the outgoing page delays its notification.
+                                        if (t == lastToken)
+                                        {
+                                            try
+                                            {
+                                                snap = LiveValues.Snapshot();
+                                                valuesReadAt = NativeValueRevision.Next();
+                                            }
+                                            catch (Exception ex)
+                                            {
+                                                ServerText.LogBackground($"Value read failed; keeping previous values: {ex.Message}");
+                                            }
+                                        }
+                                        else snap = new Dictionary<string, string>();
                                         loading = SetHasLoadingScreen(set) || SetHasSelfUpdatingPanel(set);
                                         // Pay for the shape walk while watching for settle, or for the whole
                                         // time a loading screen is up (its content builds long after the 3s
                                         // window would have closed).
-                                        if (inWindow || loading)
+                                        if (t == lastToken && (inWindow || loading))
                                         {
                                             try { shp = ScreenWalker.ShapeSignature(set); }
                                             catch (Exception ex) { ServerText.LogBackground($"ShapeSignature failed, skipping restructure this tick: {ex.Message}"); }
@@ -902,6 +915,11 @@ internal static class SseStreamer
                                 settleSig = shape;
                                 stableTicks = 0;
                                 settleForced = false;
+                            }
+                            else if (CompanionComposeInFlight && settleDeadline - now > 600)
+                            {
+                                // Keep the forced read pending. The completed body can satisfy it
+                                // next tick, and provisional or different content still gets a retry.
                             }
                             else
                             {
