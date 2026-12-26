@@ -897,7 +897,7 @@ internal static class AccessibilityServer
                 built.Add((pv.Panel, pv.Title, pv.IsTitleBar, pv.IsOverlay, HtmlRenderer.WalkPanel(pv.Panel)));
             }
             ActivateProfileFor(active);
-            MoveMatchControllerToggleToPageEnd(built);
+            HideMatchControllerToggle(built);
 
             // The browser tab title is the foremost (highest-layer) panel's name; no page <h1>.
             string ttl = panels.Count > 0 ? panels[panels.Count - 1].Title : "Screen";
@@ -1022,45 +1022,25 @@ internal static class AccessibilityServer
         return (streamedBody, title, token, streamedShape, language);
     }
 
-    // The Match Controller toggle lives in the score bug at the top of the page, but the transport
-    // strip it opens renders as the page's LAST section (overlay sections follow base content) —
-    // the player checked a box at the top and the controls appeared somewhere far below. Move the
-    // toggle's stop to the end of the last base (non-overlay) section so the controller section
-    // sits directly below it when checked, and the toggle is the page's last control when not.
-    // HTML-only: the speech cursor keeps the header's natural order. The stop's rename must exist
-    // in OverviewPrototype.json as well as OverviewHeader.json — renames resolve against the
-    // profile active at render time, and after the move that is the overview section's. A failure
-    // leaves the toggle where it walked (still reachable), logged per the no-silent-failures rule.
+    // Hide only the native Match Controller checkbox from Companion rendering.
     private const string MatchControllerFocusserName = "ShowMatchControllerButtonFocusser";
 
-    private static void MoveMatchControllerToggleToPageEnd(
+    private static void HideMatchControllerToggle(
         List<(object Panel, string Title, bool IsTitleBar, bool IsOverlay, List<ScreenWalker.RenderItem> Items)> sections)
     {
         try
         {
             foreach (var section in sections)
             {
-                var items = section.Items;
-                for (int i = 0; i < items.Count; i++)
-                {
-                    if (items[i] is not ScreenWalker.StopItem stop) continue;
-                    if (stop.Element is not Adapters.PluginAdapterBase pab) continue;
-                    if (!IsInsideMatchControllerFocusser(pab.BackingElement)) continue;
-
-                    int target = -1;
-                    for (int t = sections.Count - 1; t >= 0; t--)
-                        if (!sections[t].IsOverlay) { target = t; break; }
-                    if (target < 0) return;
-
-                    items.RemoveAt(i);
-                    sections[target].Items.Add(stop);
-                    return;
-                }
+                section.Items.RemoveAll(item => item is ScreenWalker.StopItem stop
+                    && stop.Element is Adapters.PluginAdapterBase adapter
+                    && (adapter is Adapters.CheckBoxAdapter || adapter is Adapters.ToggleAdapter)
+                    && IsInsideMatchControllerFocusser(adapter.BackingElement));
             }
         }
         catch (Exception ex)
         {
-            Log.Warn($"[AccessibilityServer] Match-controller toggle move failed, leaving in place: {ex.Message}");
+            Log.Warn($"[AccessibilityServer] Match-controller toggle hide failed: {ex.Message}");
         }
     }
 

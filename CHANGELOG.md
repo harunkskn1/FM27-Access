@@ -6,6 +6,13 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 and the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 Version 0.1.0 is the first public release.
 
+## 0.2.27
+
+- Add Turkish played and upcoming fixture headings to the calendar schedule.
+- Hide the live-match Match Controller toggle and the pre-match player-name column button from Companion navigation.
+- Extend player-row Actions to all squad reports and remove monthly attribute-change cells from player profiles.
+- Avoid the immediate outgoing squad refresh when confirming team selection; keep native screen updates and a bounded fallback.
+
 ## 0.2.26
 
 - Add a player-specific Actions button to the first-team squad and player database lists using the existing native menu.

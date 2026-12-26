@@ -870,11 +870,17 @@ FM.core = {
   act: function (id) {
     var history = document.getElementById(id);
     var messageClose = history && history.hasAttribute('data-fm-message-view-id') ? FM.msgview.beginClose() : null;
+    // Confirming the lineup schedules a native page transition. Avoid harvesting
+    // the old squad as an optimistic refresh while the game is leaving it.
+    var continueLabel = history && history.hasAttribute('data-fm-continue-button') ? history.textContent.trim() : '';
+    var confirmTeam = /^confirm team selection(?:$|[ ,])/i.test(continueLabel)
+      || /^takım seçimini onayla(?:$|[ ,])/.test(continueLabel.toLocaleLowerCase('tr'));
     if (FM.conversation) { FM.conversation.begin(history); }
     if (history && history.closest('[data-fm-training-confirm]') && !FM.training.canConfirm()) { return; }
     if (document.querySelector('table[data-takers]')) { return FM.takers.panelAct(id); }
     var send = function () {
       FM.core.rememberNativeAction(id);
+      var actionScreen = FM.core.screenIdentity(FMTOKEN);
       var checkbox = history && history.type === 'checkbox';
       if (checkbox) {
         var guard = FM.core.toggles[id];
@@ -892,6 +898,15 @@ FM.core = {
           if (FM.core.actionFocus && FM.core.actionFocus.id === id) { FM.core.actionFocus.rowMove = null; FM.core.actionFocus.rowRemoval = null; }
         }
         if (messageClose && !failed) { FM.msgview.refreshAfterDismiss(messageClose); }
+        else if (confirmTeam && !failed) {
+          // The existing SSE screen event refreshes the new screen immediately.
+          // Keep a bounded fallback for in-place confirmations or missed events.
+          if (FM.core.screenIdentity(FMTOKEN) === actionScreen) {
+            setTimeout(function () {
+              if (FM.core.screenIdentity(FMTOKEN) === actionScreen) { FM.core.refresh(); }
+            }, 2500);
+          }
+        }
         else { FM.core.refresh(); }
         return t;
       }, function () { if (checkbox) { FM.core.answerToggle(id, guard); } });

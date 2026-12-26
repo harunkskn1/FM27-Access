@@ -227,8 +227,8 @@ internal static class HtmlRenderer
             || items.Exists(item => item is ScreenWalker.CalendarItem { Training: true });
         bool turkishTraining = training && ScreenWalker.TrainingCulture().TwoLetterISOLanguageName == "tr";
         bool pickerHeadingPending = trainingPicker;
-        bool playerRowActions = panelName == "PlayerSearchReport"
-            || panelName == "TeamSquadReport" && items.Any(IsFirstTeamPlayerCount);
+        bool squadReport = panelName == "TeamSquadReport";
+        bool teamSelection = panelName == "FullScreenTeamSelection";
         int sessionGroup = 0;
         bool sessionPicker = trainingPicker && panelName == "TrainingSessionSelectCard";
         for (int i = 0; i < items.Count; i++)
@@ -296,26 +296,16 @@ internal static class HtmlRenderer
                 && string.Equals(TextFilters.CleanForDisplay(heading.Text ?? "").Trim(),
                     TextFilters.CleanForDisplay(title ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (playerRowActions && items[i] is ScreenWalker.TableItem { MultiSelect: true } players)
-                RenderTable(sb, players, playerRowActions: true);
+            if (items[i] is ScreenWalker.TableItem players
+                && (squadReport || teamSelection || panelName == "PlayerSearchReport" && players.MultiSelect))
+                RenderTable(sb, players, playerRowActions: !teamSelection, plainPlayerHeader: teamSelection);
+            else if (panelName == "PlayerReport" && items[i] is ScreenWalker.AttributeTableItem attributes)
+                RenderAttributeTable(sb, attributes, showMonthlyChange: false);
+            else if (panelName == "CalendarFixturesToolSubtab" && items[i] is ScreenWalker.FixtureScheduleItem schedule)
+                RenderFixtureSchedule(sb, schedule, calendarHeadings: true);
             else
                 RenderItem(sb, items[i]);
         }
-    }
-
-    // The same report asset can show youth squads. Only its senior squad
-    // count caption identifies the first-team list in the supported locales.
-    private static bool IsFirstTeamPlayerCount(ScreenWalker.RenderItem item)
-    {
-        string label = item switch
-        {
-            ScreenWalker.StopItem stop => ServerText.Clean(ServerText.Label(stop.Element)),
-            ScreenWalker.HeadingItem heading => heading.Text,
-            _ => null,
-        };
-        return label?.StartsWith("As Kadro Oyuncu (", StringComparison.Ordinal) == true
-            || label?.StartsWith("First Team Players (", StringComparison.OrdinalIgnoreCase) == true
-            || label?.StartsWith("First Team Player (", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     private static string TrainingText(string text)
@@ -1406,7 +1396,7 @@ internal static class HtmlRenderer
         sb.Append(">").Append(ServerText.Escape(text)).Append("</button>");
     }
 
-    private static void RenderAttributeTable(StringBuilder sb, ScreenWalker.AttributeTableItem item)
+    private static void RenderAttributeTable(StringBuilder sb, ScreenWalker.AttributeTableItem item, bool showMonthlyChange = true)
     {
         // A tab/player change can replace this list's rows during another
         // table's cross-frame load. Retry the captured collection rather than
@@ -1427,7 +1417,7 @@ internal static class HtmlRenderer
         var changes = new string[item.Rows.Count];
         bool anyChange = false;
         bool anyTracked = false;
-        for (int i = 0; i < item.Rows.Count; i++)
+        for (int i = 0; showMonthlyChange && i < item.Rows.Count; i++)
         {
             try
             {
@@ -2016,6 +2006,8 @@ internal static class HtmlRenderer
         bool isMessage = !disabled && ServerText.BackingNameOr(el, "") == "NewsItemButton";
         sb.Append("<button type=\"button\" id=\"").Append(id).Append("\"");
         if (pressed.HasValue) sb.Append(" aria-pressed=\"").Append(pressed.Value ? "true" : "false").Append('"');
+        if (!disabled && ServerText.BackingNameOr(el, "") == "continue-button")
+            sb.Append(" data-fm-continue-button");
         if (el is MessageViewSurface.CloseAdapter && MessageViewSurface.CurrentMessageId is int messageId)
             sb.Append(" data-fm-message-view-id=\"").Append(messageId).Append('"');
         if(el is Adapters.ButtonAdapter answer&&SpeakToRenderer.IsAnswer(answer.BackingElement))
@@ -2901,7 +2893,7 @@ internal static class HtmlRenderer
     // sniffs it and flags the compose provisional so the settle tick re-reads the page.
     internal const string ProvisionalComment = "<!--fm-provisional-->";
 
-    private static void RenderTable(StringBuilder sb, ScreenWalker.TableItem t, bool playerRowActions = false)
+    private static void RenderTable(StringBuilder sb, ScreenWalker.TableItem t, bool playerRowActions = false, bool plainPlayerHeader = false)
     {
         // Like ordinary stops and attribute lists, an outgoing native table
         // can remain attached while its ancestor is hidden during the load.
@@ -2979,6 +2971,14 @@ internal static class HtmlRenderer
                 // column is a real data column, not the selection column.
                 if (hc == selCol && IsBlankHeader(h.Text))
                     h.Text = "Selection";
+                // The pre-match player-name column keeps its heading and values, without
+                // adding a redundant Player sort button to quick navigation.
+                if (plainPlayerHeader && (h.Text is "Player" or "Oyuncu")
+                    && t.Rows.Any(row => row != null && row.NameColumn == hc))
+                {
+                    h.HeaderButton = null;
+                    h.HasContextMenu = false;
+                }
                 RenderHeader(sb, h, tablePath, hc, standings ? CompetitionSurface.StandingsHeader(h.Text) : null);
             }
             sb.Append("</tr></thead>");
@@ -4041,7 +4041,7 @@ internal static class HtmlRenderer
     // sort buttons (per-table handle keys so the two tables' ids don't collide); plain cells are
     // live game text; interactive cells dispatch through FixtureRowHandle by data index. A failed
     // load renders an honest marker instead of a silently empty table.
-    private static void RenderFixtureSchedule(StringBuilder sb, ScreenWalker.FixtureScheduleItem f)
+    private static void RenderFixtureSchedule(StringBuilder sb, ScreenWalker.FixtureScheduleItem f, bool calendarHeadings = false)
     {
         string listPath = ServerHandles.IdentityPath(f.List);
         var cols = new ScheduleColumns(f);
@@ -4072,12 +4072,16 @@ internal static class HtmlRenderer
         {
             if (played.Count > 0)
             {
-                sb.Append("<h4>Played fixtures</h4>");
+                sb.Append(calendarHeadings
+                    ? (ServerText.IsTurkishUi ? "<h3>Oynanan maçlar</h3>" : "<h3>Played fixtures</h3>")
+                    : "<h4>Played fixtures</h4>");
                 RenderScheduleTable(sb, f, cols, played, listPath, "p", includeResult: true);
             }
             if (upcoming.Count > 0)
             {
-                sb.Append("<h4>Upcoming fixtures</h4>");
+                sb.Append(calendarHeadings
+                    ? (ServerText.IsTurkishUi ? "<h3>Gelecek fikstürü</h3>" : "<h3>Upcoming fixtures</h3>")
+                    : "<h4>Upcoming fixtures</h4>");
                 RenderScheduleTable(sb, f, cols, upcoming, listPath, "u", includeResult: false);
             }
         }
